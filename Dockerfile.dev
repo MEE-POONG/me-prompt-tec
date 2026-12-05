@@ -1,30 +1,24 @@
 # Development Dockerfile
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
-# Install dependencies needed for node-gyp
-RUN apk add --no-cache libc6-compat
+# Prisma engine dependency
+RUN apk add --no-cache openssl
 
 # Copy package files
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
+COPY package.json package-lock.json .npmrc ./
 
 # Install dependencies
-RUN \
-  if [ -f pnpm-lock.yaml ]; then \
-    corepack enable pnpm && pnpm i; \
-  elif [ -f package-lock.json ]; then \
-    npm install; \
-  else \
-    npm install; \
-  fi
+RUN npm ci
 
 # Generate Prisma Client
 COPY prisma ./prisma
-RUN npx prisma generate
+COPY prisma.config.ts ./
+RUN DATABASE_URL=mongodb://127.0.0.1:27017/build npm exec -- prisma generate
 
 # Expose port
-EXPOSE 3000
+EXPOSE 20011
 
 # Start development server
 CMD ["npm", "run", "dev"]

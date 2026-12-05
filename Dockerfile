@@ -1,92 +1,36 @@
-# ==========================================
-# Stage 1: Dependencies
-# ==========================================
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS base
 WORKDIR /app
+RUN apk add --no-cache openssl
 
-# Install dependencies needed for node-gyp
-RUN apk add --no-cache libc6-compat
+FROM base AS deps
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
 
-# Copy package files
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
-
-# Install dependencies based on lockfile
-RUN \
-  if [ -f pnpm-lock.yaml ]; then \
-    corepack enable pnpm && pnpm i --frozen-lockfile; \
-  elif [ -f package-lock.json ]; then \
-    npm install; \
-  else \
-    npm i; \
-  fi
-
-# ==========================================
-# Stage 2: Builder
-# ==========================================
-FROM node:20-alpine AS builder
-WORKDIR /app
-
-# Build arguments
-ARG DATABASE_URL
-ENV DATABASE_URL=${DATABASE_URL}
-
-# Copy dependencies from deps stage
+FROM base AS builder
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Generate Prisma Client
-RUN npx prisma generate
+# Prisma's config requires a URL to generate the client. Generation is offline.
+RUN DATABASE_URL=mongodb://127.0.0.1:27017/build npm exec -- prisma generate
+RUN npm run build
 
-# Set environment for build
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NODE_ENV=production
+FROM base AS runner
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=20011 \
+    HOSTNAME=0.0.0.0
 
-# Build the application
-RUN \
-  if [ -f pnpm-lock.yaml ]; then \
-    corepack enable pnpm && pnpm build; \
-  else \
-    npm run build; \
-  fi
+COPY --from=builder --chown=node:node /app/.next/standalone ./
+COPY --from=builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=builder --chown=node:node /app/public ./public
+COPY --from=builder /app/src/generated/prisma ./src/generated/prisma
+RUN mkdir -p .next/cache && chown node:node .next/cache
 
-# ==========================================
-# Stage 3: Runner (Production)
-# ==========================================
-FROM node:20-alpine AS runner
-WORKDIR /app
+USER node
+EXPOSE 20011
 
-# Don't run production as root
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/api/health', { redirect: 'error', signal: AbortSignal.timeout(4000) }).then(response => { if (response.status !== 200) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
 
-# Set environment variables
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-# Copy necessary files from builder
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/package.json ./package.json
-
-# Copy Next.js build output
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-
-# Copy Prisma files for runtime
-COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-
-# Switch to non-root user
-USER nextjs
-
-# Expose port
-EXPOSE 3000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health || exit 1
-
-# Start the application
 CMD ["node", "server.js"]

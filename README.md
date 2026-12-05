@@ -74,7 +74,7 @@ JWT_SECRET="your-super-secret-jwt-key-change-this-in-production"
 JWT_REFRESH_SECRET="your-super-secret-refresh-key-change-this-in-production"
 
 # App
-NEXT_PUBLIC_APP_URL="http://localhost:3000"
+NEXT_PUBLIC_APP_URL="http://localhost:20011"
 NODE_ENV="development"
 ```
 
@@ -97,7 +97,7 @@ npm run seed
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the site.
+Open [http://localhost:20011](http://localhost:20011) to view the site.
 
 ---
 
@@ -233,8 +233,13 @@ Authorization: Bearer <access_token>
 docker build -t meprompt-web .
 
 # Run container
-docker run -p 3000:3000 --env-file .env meprompt-web
+docker run -p 20011:20011 --env-file .env meprompt-web
 ```
+
+Docker checks `GET http://127.0.0.1:20011/api/health` inside the container.
+Run `docker compose up --build app` for production or `docker compose --profile dev up --build app-dev` for development. Each uses host port `20011`.
+
+For GitHub Actions deployments, configure the Kong upstream to reach the container over HTTP on port `20011`. Kong or the public reverse proxy serves TLS on port `443`. Set the GitHub repository variable `HTTPS_HEALTH_URL` to the public endpoint, such as `https://your-domain.example/api/health`. The workflow requires a valid TLS connection and an HTTP `200` response with `status: "ok"` and the commit SHA from the deployment. A failed check marks the deployment job as failed.
 
 ### Portainer Setup
 1. Deploy stack using docker-compose.yml

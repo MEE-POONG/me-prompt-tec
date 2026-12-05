@@ -30,15 +30,26 @@ jobs:
         with:
           context: .
           push: true
-          tags: chunwarayut/${{ steps.repository-name.outputs.lowercase }}:latest
-          build-args: |
-            DATABASE_URL=${{ secrets.DATABASE_URL }}
+          tags: |
+            chunwarayut/${{ steps.repository-name.outputs.lowercase }}:latest
+            chunwarayut/${{ steps.repository-name.outputs.lowercase }}:${{ github.sha }}
 
   deploy:
     needs: build-and-push
     if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    env:
+      HTTPS_HEALTH_URL: ${{ vars.HTTPS_HEALTH_URL }}
     steps:
+      - name: Checkout deployment check
+        uses: actions/checkout@v4
+
+      - name: Validate HTTPS health URL
+        run: node scripts/check-https-health.mjs --validate
+
       - id: repository-name
         uses: ASzc/change-string-case-action@v1
         with:
@@ -51,8 +62,11 @@ jobs:
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SSH_KEY }}
           script: |
+            set -eu
+
             # Pull new image
-            docker pull chunwarayut/${{ steps.repository-name.outputs.lowercase }}:latest
+            image="chunwarayut/${{ steps.repository-name.outputs.lowercase }}:${{ github.sha }}"
+            docker pull "$image"
             
             # Stop and remove old container
             docker stop ${{ steps.repository-name.outputs.lowercase }} || true
@@ -63,7 +77,8 @@ jobs:
               --name ${{ steps.repository-name.outputs.lowercase }} \
               --network kong_kong-net \
               --restart=always \
-              -p 7076:3000 \
+              -p 20011:20011 \
+              -e APP_RELEASE="${{ github.sha }}" \
               -e DATABASE_URL="${{ secrets.DATABASE_URL }}" \
               -e JWT_SECRET="${{ secrets.JWT_SECRET }}" \
               -e JWT_REFRESH_SECRET="${{ secrets.JWT_REFRESH_SECRET }}" \
@@ -76,8 +91,11 @@ jobs:
               -e MAIL_PASS="${{ secrets.MAIL_PASS }}" \
               --memory=512m \
               --log-opt max-size=10m --log-opt max-file=3 \
-              chunwarayut/${{ steps.repository-name.outputs.lowercase }}:latest
+              "$image"
             
             # Clean up
             docker image prune -a -f
+
+      - name: HTTPS health gate
+        run: node scripts/check-https-health.mjs
 

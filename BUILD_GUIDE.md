@@ -56,7 +56,7 @@ docker images | grep meprompt-web
 ```bash
 docker run -d \
   --name meprompt-test \
-  -p 3000:3000 \
+  -p 20011:20011 \
   --env-file .env \
   meprompt-web:latest
 ```
@@ -67,7 +67,7 @@ docker logs -f meprompt-test
 ```
 
 ### ขั้นตอนที่ 5: ทดสอบ
-เปิดเบราว์เซอร์ไปที่ `http://localhost:3000`
+เปิดเบราว์เซอร์ไปที่ `http://localhost:20011`
 
 ---
 
