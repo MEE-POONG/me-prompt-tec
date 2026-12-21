@@ -1,0 +1,97 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Menu, Moon, Sun, X } from "lucide-react";
+import { labels, localePath } from "../lib/i18n.mjs";
+
+const links = [
+  { href: "/#about", label: "introduction" },
+  { href: "/#services", label: "services" },
+  { href: "/projects", label: "projects" },
+  { href: "/team", label: "team" },
+  { href: "/internships", label: "interns" },
+  { href: "/about", label: "about" },
+];
+
+function Brand({ company, locale }) {
+  return <Link className="brand" href={localePath(locale, "/")} aria-label={labels[locale].home}>
+    <img src={company?.logo_url || "/media/me-logo.webp"} alt={company?.logo_alt || ""} width="59" height="29" />
+    <span>{company?.name || "ME PROMPT TEC"}</span>
+  </Link>;
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState(null);
+  useEffect(() => {
+    const preference = matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setTheme(document.documentElement.dataset.theme || (preference.matches ? "dark" : "light"));
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
+  }, []);
+  return [theme, () => {
+    const next = theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("me-theme", next); } catch {}
+    setTheme(next);
+  }];
+}
+
+export function SiteFrame({ company, children, locale }) {
+  const pathname = usePathname();
+  const plainPath = localePath("th", pathname || "/");
+  const alternate = locale === "th" ? "en" : "th";
+  const alternatePath = localePath(alternate, plainPath);
+  const t = labels[locale];
+  const [theme, changeTheme] = useTheme();
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        document.getElementById("site-menu-toggle")?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return <>
+    <a href="#main" className="skip-link">{t.skip}</a>
+    <header className="site-header container">
+      <div className="header-inner">
+        <Brand company={company} locale={locale} />
+        <nav className={open ? "main-nav is-open" : "main-nav"} id="site-navigation" aria-label={t.nav}>
+          {links.map(({ href, label }) => <Link key={href} href={localePath(locale, href)} onClick={() => setOpen(false)}
+            aria-current={plainPath === href || plainPath.startsWith(href + "/") ? "page" : undefined}>{t[label]}</Link>)}
+        </nav>
+        <div className="header-actions">
+          <a className="language-switch" href={alternatePath} hrefLang={alternate} lang={alternate}
+            aria-label={t.switchLanguage} onClick={(event) => {
+              if (window.location.hash && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+                event.preventDefault();
+                window.location.assign(alternatePath + window.location.hash);
+              }
+            }}>{alternate.toUpperCase()}</a>
+          <button className="theme-toggle" type="button" onClick={changeTheme}
+            aria-label={theme === "dark" ? t.light : t.dark} disabled={theme === null}>
+            <Sun className="sun-icon" size={19} aria-hidden /><Moon className="moon-icon" size={18} aria-hidden />
+          </button>
+          <button className="nav-toggle" id="site-menu-toggle" type="button" aria-controls="site-navigation"
+            aria-expanded={open} aria-label={open ? t.closeMenu : t.openMenu} onClick={() => setOpen(!open)}>
+            {open ? <X size={23} aria-hidden /> : <Menu size={23} aria-hidden />}
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main" className="container">{children}</main>
+    <footer className="site-footer container">
+      <Brand company={company} locale={locale} />
+      <nav aria-label={t.footer}>{links.map(({ href, label }) => <Link href={localePath(locale, href)} key={href}>{t[label]}</Link>)}</nav>
+      <Link href={localePath(locale, "/privacy")}>{t.privacy}</Link>
+    </footer>
+  </>;
+}
