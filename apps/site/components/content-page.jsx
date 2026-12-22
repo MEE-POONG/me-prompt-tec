@@ -4,18 +4,18 @@ import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
 import { ApplicationForm } from "./application.jsx";
 import { ApplyBanner, Empty, PageHeading, People, Projects, SectionTitle } from "./content.jsx";
 import { cohortPeople, formatDate, getSite, projectsForPeople } from "../lib/site-data.mjs";
-import { labels, localePath } from "../lib/i18n.mjs";
+import { labels, localePath, websiteLabels } from "../lib/i18n.mjs";
 import { CardShadow, Reveal } from "./motion.jsx";
 
 const sections = { projects: "projects", team: "team", internships: "interns", privacy: "privacy" };
 
 export async function contentMetadata({ params, locale }) {
   const { slug: [section, item] } = await params;
-  const t = labels[locale];
+  const data = await getSite(locale);
+  const t = websiteLabels(data, locale);
   if (!item || (section === "internships" && item === "apply")) {
     return { title: item ? t.apply : t[sections[section]] || t.home };
   }
-  const data = await getSite(locale);
   const entries = { projects: data.projects, team: data.people, internships: data.cohorts }[section] || [];
   const record = entries.find((entry) => entry.slug === item);
   return { title: record?.title && section === "projects" ? record.title : record?.display_name || record?.name || t[sections[section]] };
@@ -78,7 +78,7 @@ function TeamMember({ person, data, locale }) {
 }
 
 function Cohort({ cohort, data, locale }) {
-  const t = labels[locale];
+  const t = websiteLabels(data, locale);
   const people = cohortPeople(data, cohort);
   return <article className="inner-page">
     <Back href="/internships" locale={locale}>{t.allCohorts}</Back>
@@ -93,12 +93,12 @@ export default async function Page({ params, locale }) {
   const { slug } = await params;
   const [section, item] = slug;
   if (!Object.hasOwn(sections, section) || slug.length > 2 || (section === "privacy" && item)) notFound();
-  const t = labels[locale];
   const data = await getSite(locale);
+  const t = websiteLabels(data, locale);
   if (section === "internships" && item === "apply") {
     return <div className="inner-page narrow"><Back href="/internships" locale={locale}>{t.interns}</Back>
       <PageHeading first={t.applyBase} accent={t.internshipBase}>{t.applyIntro}</PageHeading>
-      <ApplicationForm enabled={data.applications_open} locale={locale} />
+      <ApplicationForm enabled={data.applications_open} locale={locale} closedMessage={t.applyClosed} />
     </div>;
   }
   if (section === "privacy") return <article className="inner-page narrow">
@@ -130,6 +130,6 @@ export default async function Page({ params, locale }) {
         <strong>{cohort.name}</strong><span>{formatDate(cohort.starts_on, locale)}<ArrowRight size={19} aria-hidden /></span>
       </Link>
     </li>)}</ul> : <Empty>{t.noCohorts}</Empty>}
-    <ApplyBanner locale={locale} />
+    <ApplyBanner locale={locale} copy={t} />
   </div>;
 }

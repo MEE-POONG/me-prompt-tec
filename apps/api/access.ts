@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const pages = [
   "company",
+  "website-content",
   "projects",
   "people",
   "cohorts",

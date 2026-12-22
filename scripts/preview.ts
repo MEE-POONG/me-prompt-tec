@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { access } from "node:fs/promises";
 import { resolve } from "node:path";
 import { buildApp } from "../apps/api/app.ts";
+import { resourceImages } from "../apps/api/resource-images.ts";
 import { settings, openStore, loginOptions } from "../apps/api/config.ts";
 import { sqlStore } from "../apps/api/store.ts";
 import { connectDatabase } from "../apps/api/database.ts";
@@ -37,7 +38,11 @@ async function shutdown(code: number) {
 
 try {
   if(demoDb){await seedDemo(demoDb,siteOrigin);await upgradeDemoContent(demoDb,siteOrigin);await seedDemoServices(demoDb);}
-  app = await buildApp({ store:db.store, ...auth, origin: adminOrigin, noticeVersion: demo ? "demo-v1" : settings.APPLICATION_NOTICE_VERSION });
+  app = await buildApp({
+    store: db.store, ...auth, origin: adminOrigin,
+    noticeVersion: demo ? "demo-v1" : settings.APPLICATION_NOTICE_VERSION,
+    resource: demo ? undefined : resourceImages(settings),
+  });
   const api = await app.listen({ host, port: 4319 });
   const env = { ...process.env, COMPANY_API_ORIGIN: api };
   const nextCommand = process.argv.includes("--built") ? "start" : "dev";

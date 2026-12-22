@@ -6,14 +6,16 @@ import { Brand, SiteFrame } from "./chrome.jsx";
 import { CircuitBackdrop } from "./motion.jsx";
 import { getSite } from "../lib/site-data.mjs";
 import { labels } from "../lib/i18n.mjs";
+import { websiteImage, websiteOverrides } from "../lib/website-values.mjs";
 
 export async function siteMetadata(locale) {
-  const { company } = await getSite(locale);
+  const data = await getSite(locale);
+  const { company } = data;
   const name = company?.name || "ME PROMPT TEC";
   return {
     title: { default: name, template: `%s | ${name}` },
     description: company?.summary || labels[locale].summary,
-    icons: { icon: "/media/me-logo.webp" },
+    icons: { icon: websiteImage(data, "favicon") },
   };
 }
 
@@ -29,12 +31,13 @@ async function PublishedBrand({ locale }) {
 
 export default function RootLayout({ children, locale }) {
   const brand = <Suspense fallback={<Brand locale={locale} />}><PublishedBrand locale={locale} /></Suspense>;
+  const navigation = getSite(locale).then(data => websiteOverrides(data, "label", locale));
   return (
     <html lang={locale} suppressHydrationWarning>
       <head><meta name="color-scheme" content="light dark" /><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <CircuitBackdrop />
-        <SiteFrame brand={brand} locale={locale}>{children}</SiteFrame>
+        <SiteFrame brand={brand} locale={locale} navigation={navigation}>{children}</SiteFrame>
       </body>
     </html>
   );

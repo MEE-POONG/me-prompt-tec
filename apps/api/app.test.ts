@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { buildApp } from "./app.ts";
 import { openStore } from "./config.ts";
 import type { GoogleProvider } from "./google.ts";
+import { resourceImages } from "./resource-images.ts";
 
 interface PublicSite {
   latest_cohort_id: string | null;
@@ -165,6 +166,33 @@ test("the company API publishes approved contact and English fields", async () =
     payload: { ...company, english: { private_notes: "must never appear publicly" } },
   });
   assert.equal(rejected.statusCode, 400);
+});
+
+test("website content applies only known settings and preserves animated GIF bytes", async () => {
+  const headers = await session();
+  const path = "/api/admin/website-content";
+  const media = "/api/public/website-content/media/hero-light-gif";
+  const write = (key: string, payload: Record<string, unknown>) => app.inject({
+    method: "PUT", url: `${path}/${key}`, headers, payload,
+  });
+  assert.equal((await app.inject(path)).statusCode, 401);
+  const original = await app.inject(media);
+  assert.equal(original.headers["content-type"], "image/gif");
+  assert.equal((await sharp(original.rawPayload).metadata()).pages, 75);
+  const caption = { th: "ดูผลงาน", en: "Browse work " };
+  assert.equal((await write("not-a-slot", caption)).statusCode, 404);
+  assert.equal((await write("story.start", caption)).statusCode, 200);
+  assert.deepEqual((await app.inject("/api/public/site")).json().website_content.text["story.start"], caption);
+
+  const pixels = Buffer.concat([Buffer.alloc(16, 220), Buffer.alloc(16, 70)]);
+  const gif = await sharp(pixels, { raw: { width: 2, height: 4, channels: 4, pageHeight: 2 } }).gif().toBuffer();
+  assert.equal((await write("hero-dark-still", { filename: "image.gif", data: gif.toString("base64") })).statusCode, 422);
+  assert.equal((await write("hero-light-gif", { filename: "image.gif", data: gif.toString("base64") })).statusCode, 200);
+  assert.deepEqual((await app.inject(media)).rawPayload, gif);
+  const list = (await app.inject({ url: path, headers })).json();
+  assert.equal(list.media.find((entry: { key: string }) => entry.key === "hero-light-gif").filename, "image.gif");
+  assert.equal((await app.inject({ method: "DELETE", url: path + "/hero-light-gif", headers })).statusCode, 204);
+  assert.deepEqual((await app.inject(media)).rawPayload, original.rawPayload);
 });
 
 test("services show publicly in display order only after publication", async () => {
@@ -512,4 +540,95 @@ test("project images and ordered content follow draft, edit, rollback, publicati
   assert.equal((await edit({ ...base, published: true, image_uploads: [{ id: imageId, data: png }] })).statusCode, 200);
   assert.equal((await app.inject({ method: "DELETE", url, headers })).statusCode, 204);
   assert.equal((await app.inject({ url: preview, headers })).statusCode, 404);
+});
+
+test("ME Resource keeps draft images private and rolls back incomplete replacements", async t => {
+  const headers = await session();
+  const files = new Map<string, Uint8Array>();
+  const uploaded: { id: string; projectId: string; field: string }[] = [];
+  let rejectCover = false;
+  let reads = 0;
+  const resource = resourceImages({ ME_RESOURCE_PROJECT_CODE: "photo-fixture", ME_RESOURCE_API_KEY: "server-fixture" }, async (url, options) => {
+    const target = new URL(String(url));
+    assert.equal(target.origin, "https://resource.me-prompt-technology.com");
+    const auth = new Headers(options?.headers);
+    assert.equal(auth.get("x-api-key"), "server-fixture");
+    assert.equal(auth.get("x-project-code"), "PHOTO-FIXTURE");
+    if (options?.method === "POST") {
+      assert.equal(target.pathname, "/api/v1/files/upload");
+      const form = options.body as FormData;
+      const field = String(form.get("fieldName"));
+      assert.equal(form.get("modelName"), "Project");
+      assert.equal(form.get("visibility"), "PRIVATE");
+      assert.equal(form.get("projectCode"), "PHOTO-FIXTURE");
+      assert.match(auth.get("x-request-id")!, /^[a-f0-9-]{36}$/);
+      if (field === "cover_url" && rejectCover) return new Response(null, { status: 422 });
+      const file = form.get("file") as File;
+      const data = new Uint8Array(await file.arrayBuffer());
+      assert.equal((await sharp(data).metadata()).format, "webp");
+      const id = (uploaded.length + 1).toString(16).padStart(24, "0");
+      files.set(id, data);
+      uploaded.push({ id, projectId: String(form.get("recordId")), field });
+      return Response.json({ file: { id, mimeType: file.type, visibility: "PRIVATE", storageProvider: "CLOUDFLARE_R2" } }, { status: 201 });
+    }
+    const parts = target.pathname.split("/");
+    const file = parts[4];
+    if (options?.method === "DELETE") {
+      assert.equal(files.delete(file), true);
+      return Response.json({ success: true, data: { status: "DELETED" } });
+    }
+    assert.equal(parts[5], "content");
+    reads++;
+    return new Response(new Uint8Array(files.get(file)!), { headers: { "content-type": "image/webp" } });
+  });
+  const api = await buildApp({ store: db.store, google, owner, origin, resource });
+  t.after(() => api.close());
+  const png = (await sharp({ create: { width: 12, height: 8, channels: 3, background: "#166591" } }).png().toBuffer()).toString("base64");
+  const prepare = () => {
+    const id = randomUUID();
+    return { id, url: "/api/public/project-images/" + id, data: png };
+  };
+  const cover = prepare(), body = prepare();
+  const asUpload = ({ id, data }: ReturnType<typeof prepare>) => ({ id, data });
+  const block = (url: string) => ({ type: "image", url, alt: "ภาพตัวอย่าง", alt_en: "" });
+  const input = { slug: "resource-gallery", title: "Resource gallery", cover_url: cover.url, content_blocks: [block(body.url)] };
+  const payload = { ...input, image_uploads: [asUpload(cover), asUpload(body)] };
+  const createUrl = "/api/admin/projects";
+  assert.equal((await api.inject({ method: "POST", url: createUrl, headers: { origin }, payload })).statusCode, 401);
+  assert.equal(uploaded.length, 0);
+  const created = await api.inject({ method: "POST", url: createUrl, headers, payload });
+  assert.equal(created.statusCode, 201, created.body);
+  const { id: projectId } = created.json();
+  assert.deepEqual(new Set(uploaded.map(file => file.field)), new Set(["cover_url", "content_blocks." + body.id]));
+  assert.ok(uploaded.every(file => file.projectId === projectId));
+  assert.equal((await db.store.projectImage(cover.id, false))?.data, null);
+  const previewUrl = "/api/admin/projects/images/" + cover.id;
+  assert.equal((await api.inject(cover.url)).statusCode, 404);
+  assert.equal((await api.inject(previewUrl)).statusCode, 401);
+  assert.equal(reads, 0);
+  const preview = await api.inject({ url: previewUrl, headers });
+  assert.equal(preview.statusCode, 200);
+  assert.equal((await sharp(preview.rawPayload).metadata()).width, 12);
+  const edit = (payload: object) => api.inject({ url: createUrl + "/" + projectId, method: "PUT", headers, payload });
+  assert.equal((await edit({ ...input, published: true })).statusCode, 200);
+  assert.equal((await api.inject(cover.url)).statusCode, 200);
+  assert.equal((await api.inject(body.url)).statusCode, 200);
+  assert.equal(reads, 2);
+
+  const newCover = prepare(), newBody = prepare();
+  rejectCover = true;
+  const rejected = await edit({ ...input, cover_url: newCover.url, content_blocks: [block(newBody.url)], image_uploads: [asUpload(newCover), asUpload(newBody)] });
+  assert.equal(rejected.statusCode, 422, rejected.body);
+  assert.equal(files.size, 2);
+  assert.equal((await api.inject(cover.url)).statusCode, 200);
+
+  rejectCover = false;
+  const conflict = await api.inject({ method: "POST", url: createUrl, headers, payload: {
+    ...input, cover_url: newCover.url, content_blocks: [], image_uploads: [asUpload(newCover)],
+  } });
+  assert.equal(conflict.statusCode, 409, conflict.body);
+  assert.equal(files.size, 2);
+  assert.equal((await edit({ ...input, published: false })).statusCode, 200);
+  assert.equal((await api.inject(cover.url)).statusCode, 404);
+  assert.equal((await api.inject({ url: previewUrl, headers })).statusCode, 200);
 });

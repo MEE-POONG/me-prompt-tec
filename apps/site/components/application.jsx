@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CircleCheck } from "lucide-react";
 import { labels, localePath } from "../lib/i18n.mjs";
 
-export function ApplicationForm({ enabled, locale = "th" }) {
+export function ApplicationForm({ enabled, locale = "th", closedMessage = labels[locale].applyClosed }) {
   const t = labels[locale];
   const [state, setState] = useState("ready");
   const [error, setError] = useState("");
@@ -37,7 +37,7 @@ export function ApplicationForm({ enabled, locale = "th" }) {
     }
   }
 
-  if (!enabled) return <p className="empty">{t.applyClosed}</p>;
+  if (!enabled) return <p className="empty">{closedMessage}</p>;
   if (state === "sent") return <div className="success-panel" role="status">
     <CircleCheck size={29} aria-hidden /><div><h2>{t.applySent}</h2><p>{t.applyReply}</p></div>
   </div>;

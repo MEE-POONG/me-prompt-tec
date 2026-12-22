@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Moon, Sun, X } from "lucide-react";
@@ -40,7 +40,17 @@ function useTheme() {
   }];
 }
 
-export function SiteFrame({ brand, children, locale }) {
+function NavigationLinks({ captions, locale, path, close }) {
+  return links.map(({ href, label }) => <Link key={href} href={localePath(locale, href)} onClick={close}
+    aria-current={path === href || path?.startsWith(href + "/") ? "page" : undefined}>{captions[label]}</Link>);
+}
+
+function PublishedLinks({ navigation, ...props }) {
+  const captions = { ...labels[props.locale], ...use(navigation) };
+  return <NavigationLinks {...props} captions={captions} />;
+}
+
+export function SiteFrame({ brand, children, locale, navigation }) {
   const pathname = usePathname();
   const plainPath = localePath("th", pathname || "/");
   const alternate = locale === "th" ? "en" : "th";
@@ -66,8 +76,9 @@ export function SiteFrame({ brand, children, locale }) {
       <div className="header-inner">
         {brand}
         <nav className={open ? "main-nav is-open" : "main-nav"} id="site-navigation" aria-label={t.nav}>
-          {links.map(({ href, label }) => <Link key={href} href={localePath(locale, href)} onClick={() => setOpen(false)}
-            aria-current={plainPath === href || plainPath.startsWith(href + "/") ? "page" : undefined}>{t[label]}</Link>)}
+          <Suspense fallback={<NavigationLinks captions={t} locale={locale} path={plainPath} close={() => setOpen(false)} />}>
+            <PublishedLinks navigation={navigation} locale={locale} path={plainPath} close={() => setOpen(false)} />
+          </Suspense>
         </nav>
         <div className="header-actions">
           <a className="language-switch" href={alternatePath} hrefLang={alternate} lang={alternate}
@@ -91,7 +102,11 @@ export function SiteFrame({ brand, children, locale }) {
     <main id="main" className="container" tabIndex={-1}>{children}</main>
     <footer className="site-footer container">
       {brand}
-      <nav aria-label={t.footer}>{links.map(({ href, label }) => <Link href={localePath(locale, href)} key={href}>{t[label]}</Link>)}</nav>
+      <nav aria-label={t.footer}>
+        <Suspense fallback={<NavigationLinks captions={t} locale={locale} />}>
+          <PublishedLinks navigation={navigation} locale={locale} />
+        </Suspense>
+      </nav>
       <Link href={localePath(locale, "/privacy")}>{t.privacy}</Link>
     </footer>
   </>;

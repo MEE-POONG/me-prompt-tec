@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Database } from "./database.ts";
 import {
@@ -14,6 +15,8 @@ import {
 } from "./content.ts";
 import { sqlAccess } from "./sql-access.ts";
 import type { AccessStore } from "./access.ts";
+import type { ResourceProjectImage, StoredProjectImage } from "./project-images.ts";
+import type { WebsiteEntry, WebsiteStore } from "./website-content.ts";
 
 export type Section = keyof typeof content;
 export type Row = Record<string, unknown>;
@@ -22,9 +25,13 @@ export type Status = z.output<typeof applicationStatus>["status"];
 export type Edge = z.output<typeof networkEdge>;
 export interface Store {
   access: AccessStore;
+  website: WebsiteStore;
   health(): Promise<unknown>;
   snapshot(): Promise<Row>;
-  projectImage(id: string, publishedOnly: boolean): Promise<Uint8Array | undefined>;
+  companyLogo(url: string): Promise<Uint8Array | undefined>;
+  newProjectId(): string;
+  projectImageIds(projectId: string): Promise<string[] | undefined>;
+  projectImage(id: string, publishedOnly: boolean): Promise<StoredProjectImage | undefined>;
   list(section: Section): Promise<Row | Row[] | null>;
   peopleOptions(): Promise<Row[]>;
   save(
@@ -32,6 +39,7 @@ export interface Store {
     id: string | null,
     data: ContentInput,
     mode: "create" | "edit",
+    resourceImages?: ResourceProjectImage[],
   ): Promise<Row | undefined>;
   remove(section: Section, id: string | null): Promise<boolean>;
   edges(): Promise<Row[]>;
@@ -49,18 +57,57 @@ export interface Store {
 export function sqlStore(db: Database): Store {
   return {
     access: sqlAccess(db),
+    website: {
+      async list() {
+        return (await db.query<WebsiteEntry>("SELECT key,th,en,filename,mime FROM website_content")).rows;
+      },
+      async image(key) {
+        return (await db.query<{ mime: string | null; data: Uint8Array | null }>(
+          "SELECT mime,data FROM website_content WHERE key=$1", [key],
+        )).rows[0];
+      },
+      async save(key, value) {
+        const values = "data" in value ? [key, null, null, value.filename, value.mime, Buffer.from(value.data)]
+          : [key, value.th, value.en, null, null, null];
+        const { rows } = await db.query<WebsiteEntry>(
+          `INSERT INTO website_content (key,th,en,filename,mime,data) VALUES ($1,$2,$3,$4,$5,$6)
+           ON CONFLICT (key) DO UPDATE SET th=$2,en=$3,filename=$4,mime=$5,data=$6
+           RETURNING key,th,en,filename,mime`, values,
+        );
+        return rows[0];
+      },
+      async reset(key) {
+        await db.query("DELETE FROM website_content WHERE key=$1", [key]);
+      },
+    },
     health: () => db.query("SELECT 1"),
     snapshot: () => publicSnapshot(db),
+    async companyLogo(url) {
+      const { rows } = await db.query<{ logo_data: Uint8Array }>(
+        "SELECT logo_data FROM company_profile WHERE logo_url=$1 AND logo_data IS NOT NULL", [url],
+      );
+      return rows[0]?.logo_data;
+    },
+    newProjectId: randomUUID,
+    async projectImageIds(projectId) {
+      const result = await db.query<{ ids: string[] }>(
+        `SELECT ARRAY(SELECT image.id FROM project_images image WHERE image.project_id=p.id) AS ids
+         FROM projects p WHERE p.id=$1`, [projectId],
+      );
+      return result.rows[0]?.ids;
+    },
     async projectImage(id, publishedOnly) {
-      const result = await db.query<{ data: Uint8Array }>(
-        "SELECT image.data FROM project_images image JOIN projects p ON p.id=image.project_id WHERE image.id=$1 AND ($2=false OR p.published_at <= now())",
+      const result = await db.query<StoredProjectImage>(
+        `SELECT image.data, image.resource_file_id AS "resourceFileId"
+         FROM project_images image JOIN projects p ON p.id=image.project_id
+         WHERE image.id=$1 AND ($2=false OR p.published_at <= now())`,
         [id, publishedOnly],
       );
-      return result.rows[0]?.data;
+      return result.rows[0];
     },
     list: (section) => listContent(db, content[section]),
-    save: (section, id, data, mode) =>
-      saveContent(db, content[section], id, data, mode),
+    save: (section, id, data, mode, resourceImages) =>
+      saveContent(db, content[section], id, data, mode, resourceImages),
     async peopleOptions() {
       return (
         await db.query(

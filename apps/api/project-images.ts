@@ -32,8 +32,13 @@ export const imageUploads = z.array(z.strictObject({
 });
 
 export type ProjectUpload = z.output<typeof imageUploads>[number];
+export type ResourceProjectImage = { id: string; resourceFileId: string };
+export type StoredProjectImage = {
+  data: Uint8Array | null;
+  resourceFileId: string | null;
+};
 type ProjectMedia = { cover_url?: unknown; content_blocks?: unknown };
-export function imageChanges(project: ProjectMedia, existing: string[], uploads: ProjectUpload[]) {
+export function imageChanges(project: ProjectMedia, existing: string[], uploads: { id: string }[]) {
   const blocks = (project.content_blocks ?? []) as z.output<typeof projectBlocks>;
   const urls = [project.cover_url, ...blocks.filter(b => b.type === "image").map(b => b.url)];
   const used = new Set(urls.filter((url): url is string => typeof url === "string" && url.startsWith(imagePrefix)).map(url => url.slice(imagePrefix.length)));

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { imageUploads, projectBlocks, projectImageUrl } from "./project-images.ts";
+import { companyLogoUpload, companyLogoUrl } from "./company-logo.ts";
 
 const required = (limit: number) => z.string().trim().min(1).max(limit);
 const optional = (limit: number) => z.string().trim().max(limit).default("");
@@ -28,7 +29,8 @@ export const content = {
     table: "company_profile",
     body: z.strictObject({
       name: required(160), headline: optional(240), headline_accent: optional(120), summary: required(500),
-      description: optional(10000), logo_url: webUrl, logo_alt: optional(160),
+      description: optional(10000), logo_url: z.union([companyLogoUrl, webUrl]), logo_alt: optional(160),
+      logo_upload: companyLogoUpload.optional(),
       contact_email: z.string().trim().max(254).pipe(z.union([z.literal(""), z.email()])).default(""),
       contact_phone: optional(80), contact_address: optional(1200), contact_url: webUrl,
       english: translated({ name: 160, headline: 240, headline_accent: 120, summary: 500, description: 10000, contact_address: 1200, logo_alt: 160 }),

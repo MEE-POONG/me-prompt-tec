@@ -4,7 +4,8 @@ import { StoryMotion, StoryPanel, StoryTilt } from "./connected-motion.jsx";
 import { MockScreen } from "./connected-mock.jsx";
 import { FragmentLink } from "./fragment-link.jsx";
 import { connectedScenes, storyCopy } from "../lib/connected-scenes.mjs";
-import { labels, localePath } from "../lib/i18n.mjs";
+import { websiteLabels, localePath } from "../lib/i18n.mjs";
+import { websiteImage, websiteOverrides } from "../lib/website-values.mjs";
 import styles from "./connected-story.module.css";
 
 const introId = "me-connected";
@@ -18,9 +19,10 @@ function StoryCounter({ locale, position, total }) {
   </div>;
 }
 
-function StoryIntro({ locale, company, firstId, total, pending = false }) {
-  const t = labels[locale];
-  const copy = storyCopy[locale];
+function StoryIntro({ locale, data, firstId, total, pending = false }) {
+  const t = websiteLabels(data, locale);
+  const copy = { ...storyCopy[locale], ...websiteOverrides(data, "story", locale) };
+  const company = data?.company;
 
   return <section className={styles.intro} aria-labelledby="connected-title">
     <div className={styles.introCopy}>
@@ -41,7 +43,12 @@ function StoryIntro({ locale, company, firstId, total, pending = false }) {
         </div>
       </>}
     </div>
-    <div className={styles.heroArt} aria-hidden="true"><StoryTilt mark /></div>
+    <div className={styles.heroArt} aria-hidden="true">
+      <StoryTilt mark={{
+        light: { still: websiteImage(data, "hero-light-still"), gif: websiteImage(data, "hero-light-gif") },
+        dark: { still: websiteImage(data, "hero-dark-still"), gif: websiteImage(data, "hero-dark-gif") },
+      }} />
+    </div>
   </section>;
 }
 
@@ -79,8 +86,8 @@ function Chapter({ scene, position, total, locale }) {
 
 export function ConnectedStory({ data, locale, staticView }) {
   const scenes = connectedScenes(data, locale);
-  const t = labels[locale];
-  const copy = storyCopy[locale];
+  const t = websiteLabels(data, locale);
+  const copy = { ...storyCopy[locale], ...websiteOverrides(data, "story", locale) };
   const total = scenes.length;
   const lastPanelId = scenes.at(-1)?.id ?? introId;
   const endingStop = { id: closingId, heading: closingHeading, panelId: lastPanelId };
@@ -114,7 +121,7 @@ export function ConnectedStory({ data, locale, staticView }) {
   </div>;
   return <StoryMotion staticView={staticView} stops={stops} rail={rail}>
     <StoryPanel id={introId} heading="connected-title" ending={lastPanelId === introId ? ending : undefined}>
-      <StoryIntro locale={locale} company={data.company} firstId={scenes[0]?.id} total={total} />
+      <StoryIntro locale={locale} data={data} firstId={scenes[0]?.id} total={total} />
     </StoryPanel>
     {scenes.map((scene, index) => (
       <StoryPanel id={scene.id} heading={`${scene.id}-title`} theme={scene.theme}

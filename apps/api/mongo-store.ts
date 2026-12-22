@@ -1,8 +1,10 @@
+import { randomBytes } from "node:crypto";
 import { PrismaClient, type Prisma } from "@prisma/client";
 import { mongoAccess } from "./mongo-access.ts";
 import type { Section, Store, Row } from "./store.ts";
 import { failure } from "./access.ts";
 import { imageChanges } from "./project-images.ts";
+import { companyLogoFields } from "./company-logo.ts";
 
 const models = {
   company: "companyProfile",
@@ -13,6 +15,7 @@ const models = {
   partners: "partner",
   "network-nodes": "networkNode",
 } as const;
+const omitLogo = { omit: { logoData: true } } as const;
 type Client = Prisma.TransactionClient;
 type CommonModel = {
   findMany(args: Row): Promise<Row[]>;
@@ -67,18 +70,46 @@ function listArgs(section: Section) {
 export function mongoStore(db: PrismaClient): Store {
   return {
     access: mongoAccess(db),
+    website: {
+      list: () => db.websiteContent.findMany({ omit: { data: true } }),
+      async image(key) {
+        return (await db.websiteContent.findUnique({ where: { key }, select: { mime: true, data: true } })) ?? undefined;
+      },
+      save(key, value) {
+        return db.websiteContent.upsert({ where: { key }, create: { key, ...value }, update: value, omit: { data: true } });
+      },
+      async reset(key) {
+        await db.websiteContent.deleteMany({ where: { key } });
+      },
+    },
     health: () => db.$runCommandRaw({ ping: 1 }),
+    async companyLogo(url) {
+      const company = await db.companyProfile.findUnique({
+        where: { id: "company", logoUrl: url },
+        select: { logoData: true },
+      });
+      return company?.logoData ?? undefined;
+    },
+    newProjectId: () => randomBytes(12).toString("hex"),
+    async projectImageIds(projectId) {
+      const project = await db.project.findUnique({
+        where: { id: projectId },
+        select: { images: { select: { id: true } } },
+      });
+      return project?.images.map(image => image.id);
+    },
     async projectImage(id, publishedOnly) {
       const result = await db.projectImage.findFirst({
         where: { id, ...(publishedOnly ? { project: { publishedAt: { not: null, lte: new Date() } } } : {}) },
-        select: { data: true },
+        select: { data: true, resourceFileId: true },
       });
-      return result?.data;
+      return result ?? undefined;
     },
     async list(section) {
       if (section === "company") {
         const row = await db.companyProfile.findUnique({
           where: { id: "company" },
+          ...omitLogo,
         });
         return row ? apiRow(row) : null;
       }
@@ -97,30 +128,36 @@ export function mongoStore(db: PrismaClient): Store {
         })
       ).map(apiRow);
     },
-    save(section, id, input, mode) {
+    save(section, id, input, mode, resourceImages = []) {
       return db.$transaction(async (tx) => {
-        const { published, members, contributors, image_uploads = [], ...rest } = input;
-        const data = toModel(rest);
+        const { published, members, contributors, image_uploads = [], logo_upload, ...rest } = input;
+        const logo = section === "company" && "logo_url" in rest ? companyLogoFields(rest.logo_url, logo_upload) : null;
+        const data = toModel({ ...rest, ...logo });
+        const projection = section === "company" ? omitLogo : {};
         const key = section === "company" ? "company" : id;
         const current =
           mode === "edit" && key
-            ? await model(tx, section).findUnique({ where: { id: key } })
+            ? await model(tx, section).findUnique({ where: { id: key }, ...projection })
             : null;
         if (mode === "edit" && !current) return undefined;
+        if (logo && !("logo_data" in logo) && current?.logoUrl !== logo.logo_url)
+          throw failure(409, "Logo is no longer available");
         if (section !== "company")
           data.publishedAt = published
             ? (current?.publishedAt ?? new Date())
             : null;
         if (section === "company" && mode === "create") data.id = "company";
+        if (section === "projects" && mode === "create" && id) data.id = id;
         const row =
           mode === "create"
-            ? await model(tx, section).create({ data })
-            : await model(tx, section).update({ where: { id: key }, data });
+            ? await model(tx, section).create({ data, ...projection })
+            : await model(tx, section).update({ where: { id: key }, data, ...projection });
         const parentId = String(row.id);
         if (section === "projects") {
           const images = await tx.projectImage.findMany({ where: { projectId: parentId }, select: { id: true } });
-          const removed = imageChanges(apiRow(row), images.map(image => image.id), image_uploads);
-          if (image_uploads.length) await tx.projectImage.createMany({ data: image_uploads.map(file => ({ ...file, projectId: parentId })) });
+          const uploads = [...image_uploads, ...resourceImages];
+          const removed = imageChanges(apiRow(row), images.map(image => image.id), uploads);
+          if (uploads.length) await tx.projectImage.createMany({ data: uploads.map(file => ({ ...file, projectId: parentId })) });
           if (removed.length) await tx.projectImage.deleteMany({ where: { projectId: parentId, id: { in: removed } } });
         }
         const links = contributors ?? members;
@@ -255,7 +292,7 @@ export function mongoStore(db: PrismaClient): Store {
           model(tx, section).findMany({ where: published, orderBy });
         const [company, projects, people, cohorts, partners, services, nodes] =
           await Promise.all([
-            tx.companyProfile.findUnique({ where: { id: "company" } }),
+            tx.companyProfile.findUnique({ where: { id: "company" }, ...omitLogo }),
             many("projects", [
               { displayOrder: "asc" },
               { publishedAt: "desc" },

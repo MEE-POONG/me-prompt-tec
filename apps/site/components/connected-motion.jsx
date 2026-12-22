@@ -404,16 +404,35 @@ export function StoryPanel({ id, heading, theme, ending, children }) {
   </div>;
 }
 
-export function StoryTilt({ mark = false, children }) {
+function StoryMark({ mark, animate }) {
+  const [theme, setTheme] = useState("dark");
+  const [failed, setFailed] = useState("");
+  useEffect(() => {
+    const query = matchMedia("(prefers-color-scheme: dark)");
+    const root = document.documentElement;
+    const update = () => setTheme(root.dataset.theme || (query.matches ? "dark" : "light"));
+    update();
+    query.addEventListener("change", update);
+    const observer = new MutationObserver(update);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => { query.removeEventListener("change", update); observer.disconnect(); };
+  }, []);
+  const selected = mark[theme] ?? mark.dark;
+  const src = animate ? selected.gif : selected.still;
+  return <picture className={styles.mark}>
+    {animate && failed !== src &&
+      <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcSet={selected.still} />}
+    <img src={failed === src ? selected.still : src} width="720" height="438" alt="" fetchPriority="high"
+      onError={() => setFailed(src)} />
+  </picture>;
+}
+
+export function StoryTilt({ mark, children }) {
   const { depth, pointer, flat } = useContext(StoryView);
 
   return <div className={styles.depthPlane} data-story-depth>
     <Tilt tiltEnable={depth && pointer} tiltMaxAngleX={4} tiltMaxAngleY={5} perspective={1050} transitionSpeed={340}>
-      {mark ? <picture className={styles.mark}>
-        <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcSet="/media/me-logo.webp" />
-        <img src={flat ? "/media/me-logo.webp" : "/media/hero-me-dark.webp"} width="720" height="438"
-          alt="" fetchPriority="high" />
-      </picture> : children}
+      {mark ? <StoryMark mark={mark} animate={depth && !flat} /> : children}
     </Tilt>
   </div>;
 }

@@ -1,18 +1,19 @@
 import { strict as assert } from "node:assert";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { buildApp } from "../apps/api/app.ts";
 import { openStore } from "../apps/api/config.ts";
 import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
+import sharp from "sharp";
 
 // Reuse the admin checkout’s Vite. The API below always uses a fresh in-memory store.
 const adminRequire = createRequire(new URL("../../me-prompt-tec-b/package.json", import.meta.url));
 const { preview } = await import(pathToFileURL(adminRequire.resolve("vite")).href);
 
-const output = resolve("output/playwright");
+const output = resolve(process.env.ADMIN_TEST_OUTPUT ?? "output/playwright");
 await mkdir(output, {recursive:true});
 const origin = "http://127.0.0.1:4328";
 const owner = "admin@example.test";
@@ -223,7 +224,124 @@ try {
     if(width===390) await button(root,"เปิดเมนู").click();
     await link(root,"โปรไฟล์ของฉัน").click();
   }
-  for(const name of ["ข้อมูลบริษัท","ผลงาน","ทีมงาน","รุ่นฝึกงาน","พันธมิตร","บริการ","โครงข่าย","ใบสมัครฝึกงาน"]){
+  const companyPath = "**/api/admin/company";
+  const companyWrites = [];
+  let failCompanyLoad = true;
+  await root.route(companyPath, async route => {
+    const method = route.request().method();
+    if (method === "GET" && failCompanyLoad) {
+      await new Promise(done => setTimeout(done, 550));
+      failCompanyLoad = false;
+      await route.fulfill({status: 503, json: {}});
+      return;
+    }
+    if (["POST", "PUT"].includes(method)) {
+      companyWrites.push(method);
+      await new Promise(done => setTimeout(done, 450));
+    }
+    await route.continue();
+  });
+  await link(root,"ข้อมูลบริษัท").click();
+  await root.getByRole("status").filter({hasText:"กำลังโหลดข้อมูลบริษัท"}).waitFor();
+  assert.equal(await button(root,"เพิ่มข้อมูลบริษัท").count(),0);
+  await button(root,"ลองอีกครั้ง").click();
+  const companyName = root.getByLabel("ชื่อ",{exact:true});
+  const addCompany = button(root,"เพิ่มข้อมูลบริษัท");
+  await addCompany.waitFor();
+  assert.equal(await companyName.inputValue(),"");
+  assert.equal(await root.getByRole("searchbox").count(),0);
+  assert.equal(await root.getByRole("table").count(),0);
+  await resize(root,390);
+  await sizeCheck(root,"company editor");
+  await companyName.fill("บริษัททดสอบ");
+  await root.getByLabel("สรุป",{exact:true}).fill("ข้อมูลบริษัทครั้งแรก");
+  await root.getByLabel("ชื่อ (EN)",{exact:true}).fill("Company Test");
+  const pngPath = resolve("../me-prompt-tec-b/assets/me-logo-purple-orange.png");
+  const pngBytes = await readFile(pngPath);
+  await root.locator('.company-logo input[type="file"]').setInputFiles({
+    name:"wrong.txt",mimeType:"text/plain",buffer:Buffer.from("test"),
+  });
+  await root.getByRole("alert").filter({hasText:"กรุณาเลือกไฟล์ PNG หรือ GIF"}).waitFor();
+  const chooser = root.waitForEvent("filechooser");
+  await button(root,"เลือกไฟล์โลโก้").click();
+  await (await chooser).setFiles(pngPath);
+  const logoPreview = root.getByRole("img",{ name: "ตัวอย่างโลโก้บริษัท" });
+  await logoPreview.waitFor();
+  assert.match(await logoPreview.getAttribute("src"), /^blob:/);
+  await root.screenshot({path:output+"/company-logo-desktop.png",animations:"disabled"});
+  await addCompany.click();
+  const savingCompany = button(root,"กำลังบันทึก…");
+  await savingCompany.waitFor();
+  assert.equal(await savingCompany.isDisabled(),true);
+  await root.getByText("กำลังอัปโหลดโลโก้และบันทึกข้อมูลบริษัท…").waitFor();
+  await root.getByRole("status").filter({hasText:"เพิ่มข้อมูลบริษัทแล้ว"}).waitFor();
+  const updateCompany = button(root,"อัปเดตข้อมูลบริษัท");
+  await updateCompany.waitFor();
+  assert.equal(await addCompany.count(),0);
+  await companyName.fill("บริษัททดสอบหลังอัปเดต");
+  await updateCompany.click();
+  await root.getByRole("status").filter({hasText:"อัปเดตข้อมูลบริษัทแล้ว"}).waitFor();
+  assert.deepEqual(companyWrites,["POST","PUT"]);
+  await root.reload();
+  await updateCompany.waitFor();
+  assert.equal(await companyName.inputValue(),"บริษัททดสอบหลังอัปเดต");
+  assert.equal(await root.getByLabel("ชื่อ (EN)",{exact:true}).inputValue(),"Company Test");
+  const siteCompany = async () => (await app.inject({url:"/api/public/site"})).json().company;
+  const pngCompany = await siteCompany();
+  assert.match(pngCompany.logo_url,/\.png$/);
+  assert.equal("logo_data" in pngCompany,false);
+  const png = await app.inject({url:pngCompany.logo_url});
+  assert.equal(png.headers["content-type"],"image/png");
+  assert.deepEqual(png.rawPayload,pngBytes);
+  const frame = sharp(pngBytes).resize(144,48).ensureAlpha().raw();
+  const gif = await sharp(Buffer.concat(await Promise.all([
+    frame.clone().toBuffer(),frame.clone().modulate({hue:30}).toBuffer(),
+  ])),{raw:{width:144,height:96,channels:4,pageHeight:48}})
+    .gif({delay:[150,200]}).toBuffer();
+  const drop = await root.evaluateHandle(data => {
+    const drag = new DataTransfer();
+    drag.items.add(new File([new Uint8Array(data)],"company-animated.gif",{type:"image/gif"}));
+    return drag;
+  }, [...gif]);
+  const picker = root.locator(".company-logo-drop");
+  await resize(root,390);
+  await picker.dispatchEvent("drop",{dataTransfer:drop});
+  await root.getByText("company-animated.gif").waitFor();
+  await button(root,"ยกเลิกไฟล์ที่เลือก").click();
+  assert.match(await logoPreview.getAttribute("src"),/\.png$/);
+  await picker.dispatchEvent("drop",{dataTransfer:drop});
+  await logoPreview.waitFor();
+  await root.screenshot({path:output+"/company-logo-mobile.png",animations:"disabled"});
+  await updateCompany.click();
+  await root.getByRole("status").filter({hasText:"อัปเดตข้อมูลบริษัทแล้ว"}).waitFor();
+  await root.reload();
+  await logoPreview.waitFor();
+  assert.match(await logoPreview.getAttribute("src"),/\.gif$/);
+  const gifCompany = await siteCompany();
+  const servedGif = await app.inject({url:gifCompany.logo_url});
+  assert.equal(servedGif.headers["content-type"],"image/gif");
+  assert.deepEqual(servedGif.rawPayload,gif);
+  assert.equal((await sharp(servedGif.rawPayload).metadata()).pages,2);
+  assert.equal((await app.inject({url:pngCompany.logo_url})).statusCode,404);
+  await resize(root,1536);
+  const companyViewer = await login("kao@example.test");
+  await link(companyViewer,"ข้อมูลบริษัท").click();
+  await companyViewer.getByRole("heading",{name:"ดูข้อมูลบริษัท"}).waitFor();
+  assert.equal(await companyViewer.getByLabel("ชื่อ",{exact:true}).isEditable(),false);
+  assert.equal(await button(companyViewer,"อัปเดตข้อมูลบริษัท").count(),0);
+  assert.equal(await button(companyViewer,"ลบข้อมูลบริษัท").count(),0);
+  assert.equal(await companyViewer.getByLabel("ชื่อ",{exact:true}).inputValue(),"บริษัททดสอบหลังอัปเดต");
+  await companyViewer.getByRole("img",{ name:"ตัวอย่างโลโก้บริษัท" }).waitFor();
+  assert.equal(await companyViewer.locator('input[type="file"]').count(),0);
+  await companyViewer.close();
+  await button(root,"ลบข้อมูลบริษัท").click();
+  await button(root,"ยืนยันลบ").click();
+  await addCompany.waitFor();
+  assert.equal(await companyName.inputValue(),"");
+  assert.equal((await app.inject({url:gifCompany.logo_url})).statusCode,404);
+  await root.unroute(companyPath);
+  console.log("company editor: load retry, PNG upload, animated GIF replacement, reload, read-only access and delete OK");
+  for(const name of ["ผลงาน","ทีมงาน","รุ่นฝึกงาน","พันธมิตร","บริการ","โครงข่าย","ใบสมัครฝึกงาน"]){
     await link(root,name).click();
     await root.getByRole("heading",{name,exact:true}).waitFor();
     await root.locator(".empty").first().waitFor();
@@ -233,7 +351,7 @@ try {
       assert.equal(await root.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,name+" "+width);
     }
   }
-  console.log("all eight content pages responsive on empty store");
+  console.log("all seven collection and inbox pages responsive on empty store");
   await button(root,"ออกจากระบบ").click(); await button(root,"เข้าสู่ระบบด้วยรหัสผ่าน").waitFor();
   assert.deepEqual(errors,[]);
   console.log("loading, error retry, empty and logout OK");

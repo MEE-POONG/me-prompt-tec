@@ -1,19 +1,25 @@
 import type { Database } from "./database.ts";
-import type { ContentCollection, Member, content } from "./validation.ts";
+import { content, type ContentCollection, type Member } from "./validation.ts";
 import type { output } from "zod";
-import { imageChanges, type ProjectUpload } from "./project-images.ts";
+import { imageChanges, type ProjectUpload, type ResourceProjectImage } from "./project-images.ts";
+import { companyLogoFields, type companyLogoUpload } from "./company-logo.ts";
+import { failure } from "./access.ts";
 
 export type ContentInput = output<(typeof content)[keyof typeof content]["body"]> & {
   published?: boolean;
   contributors?: Member[];
   members?: Member[];
   image_uploads?: ProjectUpload[];
+  logo_upload?: output<typeof companyLogoUpload>;
 };
+
+const companyColumns = ["singleton", ...Object.keys(content.company.body.shape)
+  .filter(key => key !== "logo_upload"), "updated_at"].join(", ");
 
 export async function publicSnapshot(db: Database) {
   const { rows: [snapshot] } = await db.query(`
     SELECT
-      (SELECT to_jsonb(company) - 'singleton' FROM company_profile AS company) AS company,
+      (SELECT to_jsonb(company) - 'singleton' FROM (SELECT ${companyColumns} FROM company_profile) AS company) AS company,
       (SELECT coalesce(jsonb_agg(project ORDER BY display_order, published_at DESC, id), '[]')
         FROM public_projects AS project) AS projects,
       (SELECT coalesce(jsonb_agg(person ORDER BY display_order, display_name, id), '[]')
@@ -38,9 +44,15 @@ export async function publicSnapshot(db: Database) {
 }
 
 // Table and column names below come from fixed collection definitions and parsed schemas.
-export async function saveContent(db: Database, collection: ContentCollection, itemId: string | null, input: ContentInput, mode?: "create" | "edit") {
+export async function saveContent(db: Database, collection: ContentCollection, itemId: string | null, input: ContentInput, mode?: "create" | "edit", resourceImages: ResourceProjectImage[] = []) {
   const { table, membership } = collection;
-  const { published, image_uploads = [], ...fields } = input;
+  const { published, image_uploads = [], logo_upload, ...rest } = input;
+  const company = table === "company_profile";
+  const logoUrl = company && "logo_url" in rest ? rest.logo_url : null;
+  const logo = company ? companyLogoFields(logoUrl, logo_upload) : null;
+  const keepLogo = logo !== null && !("logo_data" in logo);
+  const fields = { ...rest, ...logo };
+  if (keepLogo && mode === "create") throw failure(409, "Logo is no longer available");
   const links = membership ? fields[membership[2]] ?? [] : [];
   if (membership) delete fields[membership[2]];
   const names = Object.keys(fields);
@@ -51,17 +63,23 @@ export async function saveContent(db: Database, collection: ContentCollection, i
 
   return db.transaction(async (tx) => {
     let result;
-    if (table === "company_profile" && mode === "edit") {
-      result = await tx.query(`UPDATE company_profile SET ${updates}, updated_at=now() RETURNING *`, values);
-    } else if (table === "company_profile" && mode === "create") {
-      result = await tx.query(`INSERT INTO company_profile (${names}) VALUES (${bindings}) RETURNING *`, values);
-    } else if (table === "company_profile") {
+    if (company && (mode === "edit" || keepLogo)) {
+      const where = keepLogo ? `WHERE logo_url = $${values.length + 1} AND logo_data IS NOT NULL` : "";
+      result = await tx.query(`UPDATE company_profile SET ${updates}, updated_at=now() ${where} RETURNING ${companyColumns}`,
+        keepLogo ? [...values, logoUrl] : values);
+      if (keepLogo && !result.rows.length) {
+        const { rows } = await tx.query("SELECT 1 FROM company_profile");
+        if (rows.length) throw failure(409, "Logo is no longer available");
+      }
+    } else if (company && mode === "create") {
+      result = await tx.query(`INSERT INTO company_profile (${names}) VALUES (${bindings}) RETURNING ${companyColumns}`, values);
+    } else if (company) {
       result = await tx.query(`
         INSERT INTO company_profile (${names}) VALUES (${bindings})
         ON CONFLICT (singleton) DO UPDATE SET ${updates}, updated_at = now()
-        RETURNING *
+        RETURNING ${companyColumns}
       `, values);
-    } else if (itemId) {
+    } else if (itemId && mode !== "create") {
       result = await tx.query(`
         UPDATE ${table}
         SET ${updates}, updated_at = now(),
@@ -69,18 +87,23 @@ export async function saveContent(db: Database, collection: ContentCollection, i
         WHERE id = $${values.length + 2} RETURNING *
       `, [...values, published, itemId]);
     } else {
+      const explicitId = itemId ? ", id" : "";
+      const idBinding = itemId ? ", $" + (values.length + 2) : "";
       result = await tx.query(`
-        INSERT INTO ${table} (${names}, published_at)
-        VALUES (${bindings}, CASE WHEN ${publishBinding} THEN now() ELSE NULL END) RETURNING *
-      `, [...values, published]);
+        INSERT INTO ${table} (${names}, published_at${explicitId})
+        VALUES (${bindings}, CASE WHEN ${publishBinding} THEN now() ELSE NULL END${idBinding}) RETURNING *
+      `, itemId ? [...values, published, itemId] : [...values, published]);
     }
 
     const [item] = result.rows;
     if (item && table === "projects") {
       const existing = await tx.query<{ id: string }>("SELECT id FROM project_images WHERE project_id=$1", [item.id]);
-      const removed = imageChanges(item, existing.rows.map(row => row.id), image_uploads);
+      const removed = imageChanges(item, existing.rows.map(row => row.id), [...image_uploads, ...resourceImages]);
       for (const file of image_uploads) {
         await tx.query("INSERT INTO project_images(id, project_id, data) VALUES ($1,$2,$3)", [file.id, item.id, file.data]);
+      }
+      for (const file of resourceImages) {
+        await tx.query("INSERT INTO project_images(id, project_id, resource_file_id) VALUES ($1,$2,$3)", [file.id, item.id, file.resourceFileId]);
       }
       if (removed.length) await tx.query("DELETE FROM project_images WHERE project_id=$1 AND id=ANY($2::uuid[])", [item.id, removed]);
     }
@@ -102,7 +125,7 @@ export async function saveContent(db: Database, collection: ContentCollection, i
 
 export async function listContent(db: Database, { table, membership }: ContentCollection) {
   if (table === "company_profile") {
-    const { rows } = await db.query("SELECT * FROM company_profile");
+    const { rows } = await db.query(`SELECT ${companyColumns} FROM company_profile`);
     return rows[0] ?? null;
   }
   if (!membership) {

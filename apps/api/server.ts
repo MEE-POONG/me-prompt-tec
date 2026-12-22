@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { buildApp } from "./app.ts";
 import { settings, loginOptions, openStore } from "./config.ts";
+import { resourceImages } from "./resource-images.ts";
 
 const production = settings.NODE_ENV === "production";
 const origin = settings.ADMIN_ORIGIN ?? "http://127.0.0.1:4318";
@@ -21,6 +22,7 @@ try {
     noticeVersion: settings.APPLICATION_NOTICE_VERSION,
     logger: true,
     trustProxy: settings.TRUSTED_PROXY || false,
+    resource: resourceImages(settings),
   });
   app.addHook("onClose", db.close);
   await app.listen({

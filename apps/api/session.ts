@@ -25,6 +25,7 @@ import {
   type AccountMailer,
 } from "./passwords.ts";
 import type { Store } from "./store.ts";
+import type { ResourceImages } from "./resource-images.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -45,6 +46,7 @@ type Options = {
   ownerSubject?: string;
   origin: string;
   noticeVersion?: string;
+  resource?: ResourceImages;
 };
 const verbs: Record<string, Action> = {
   GET: "view",
@@ -64,6 +66,7 @@ export async function adminSession(
     ownerSubject,
     origin,
     noticeVersion,
+    resource,
   }: Options,
 ) {
   const db = store.access;
@@ -358,6 +361,6 @@ export async function adminSession(
         ? reply.code(204).send()
         : reply.code(404).send({ error: "Role not found" }),
     );
-    await secured.register(adminRoutes, { store, noticeVersion });
+    await secured.register(adminRoutes, { store, noticeVersion, resource });
   });
 }

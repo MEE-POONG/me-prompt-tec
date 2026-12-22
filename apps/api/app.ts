@@ -8,6 +8,7 @@ import rateLimit from "@fastify/rate-limit";
 import { ZodError } from "zod";
 import { publicRoutes } from "./routes.ts";
 import { adminSession } from "./session.ts";
+import { ResourceImageError, type ResourceImages } from "./resource-images.ts";
 
 interface AppOptions {
   store: Store;
@@ -19,6 +20,7 @@ interface AppOptions {
   noticeVersion?: string;
   logger?: boolean;
   trustProxy?: string | boolean;
+  resource?: ResourceImages;
 }
 
 export async function buildApp({
@@ -31,6 +33,7 @@ export async function buildApp({
   noticeVersion,
   logger = false,
   trustProxy = false,
+  resource,
 }: AppOptions) {
   if (noticeVersion && noticeVersion.length > 80)
     throw new Error("Invalid privacy notice version");
@@ -47,6 +50,10 @@ export async function buildApp({
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   app.setErrorHandler<FastifyError>((error, request, reply) => {
+    if (error instanceof ResourceImageError) {
+      if (error.statusCode >= 500) request.log.warn({ code: error.code, reference: error.reference }, "Resource image request failed");
+      return reply.code(error.statusCode).send({ error: error.message, code: error.code, reference: error.reference });
+    }
     if (error instanceof ZodError) {
       return reply.code(400).send({
         error: "Invalid request",
@@ -81,6 +88,7 @@ export async function buildApp({
     prefix: "/api/public",
     store,
     noticeVersion,
+    resource,
   });
   await app.register(adminSession, {
     prefix: "/api/admin",
@@ -91,6 +99,7 @@ export async function buildApp({
     ownerSubject,
     origin,
     noticeVersion,
+    resource,
   });
   return app;
 }

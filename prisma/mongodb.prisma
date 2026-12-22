@@ -22,6 +22,7 @@ model CompanyProfile {
   summary        String
   description    String   @default("")
   logoUrl        String?
+  logoData       Bytes?
   logoAlt        String   @default("")
   contactEmail   String   @default("")
   contactPhone   String   @default("")
@@ -31,6 +32,17 @@ model CompanyProfile {
   updatedAt      DateTime @updatedAt
 
   @@map("company_profiles")
+}
+
+model WebsiteContent {
+  key      String @id @map("_id")
+  th       String?
+  en       String?
+  filename String?
+  mime     String?
+  data     Bytes?
+
+  @@map("website_content")
 }
 
 model Person {
@@ -80,7 +92,8 @@ model Project {
 model ProjectImage {
   id        String  @id @map("_id")
   projectId String  @db.ObjectId
-  data      Bytes
+  data      Bytes?
+  resourceFileId String?
   project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@index([projectId])

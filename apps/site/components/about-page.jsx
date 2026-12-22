@@ -2,16 +2,18 @@ import Link from "next/link";
 import { ArrowDown, ArrowRight, ExternalLink, Mail, MapPin, Phone } from "lucide-react";
 import { Empty, PageHeading } from "./content.jsx";
 import { getSite } from "../lib/site-data.mjs";
-import { labels } from "../lib/i18n.mjs";
+import { websiteLabels } from "../lib/i18n.mjs";
+import { websiteImage } from "../lib/website-values.mjs";
 
-export function aboutMetadata(locale) {
-  const t = labels[locale];
+export async function aboutMetadata(locale) {
+  const t = websiteLabels(await getSite(locale), locale);
   return { title: t.about, description: `${t.about} · ${t.contact}` };
 }
 
 export default async function AboutPage({ locale }) {
-  const t = labels[locale];
-  const { company, unavailable } = await getSite(locale);
+  const data = await getSite(locale);
+  const t = websiteLabels(data, locale);
+  const { company, unavailable } = data;
   const name = company?.name || "ME PROMPT TEC";
   const email = company?.contact_email;
   const phone = company?.contact_phone;
@@ -37,7 +39,7 @@ export default async function AboutPage({ locale }) {
         </>}
         <Link className="text-link company-contact-link" href="#contact">{t.contact}<ArrowDown size={18} aria-hidden /></Link>
       </div>
-      <div className="about-art company-art" aria-hidden="true" />
+      <div className="about-art company-art" style={{ "--about-art": `url(${websiteImage(data, "about-art")})` }} aria-hidden="true" />
     </div>
     <section className="content-section company-contact" id="contact" aria-labelledby="contact-title" tabIndex={-1}>
       <div>

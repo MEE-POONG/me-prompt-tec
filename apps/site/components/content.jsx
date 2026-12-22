@@ -50,8 +50,7 @@ export function People({ people, compact = false, locale = "th", empty = labels[
   </div>;
 }
 
-export function NetworkSection({ nodes, edges, locale = "th" }) {
-  const t = labels[locale];
+export function NetworkSection({ nodes, edges, locale = "th", copy: t = labels[locale] }) {
   return <section className="content-section network-section" id="network" tabIndex={-1}>
     <SectionTitle first={t.network} accent={t.ourSystems} icon={NetworkIcon} />
     {nodes.length ? <>
@@ -63,8 +62,7 @@ export function NetworkSection({ nodes, edges, locale = "th" }) {
 
 const serviceIcons = { web: Monitor, systems: Layers3, integration: Cable, support: LifeBuoy };
 
-export function Services({ services, locale }) {
-  const t = labels[locale];
+export function Services({ services, locale, copy: t = labels[locale] }) {
   return <section className="content-section" id="services" tabIndex={-1}>
     <SectionTitle first={t.servicesBase} accent={t.servicesAccent} icon={BriefcaseBusiness} />
     {services.length ? <Reveal className="services-grid">
@@ -82,8 +80,7 @@ export function Services({ services, locale }) {
   </section>;
 }
 
-export function Partners({ partners, locale = "th" }) {
-  const t = labels[locale];
+export function Partners({ partners, locale = "th", copy: t = labels[locale] }) {
   return <section className="content-section">
     <SectionTitle accent={t.partners} />
     {partners.length ? <ul className="partner-grid">{partners.map((partner) => {
@@ -96,8 +93,7 @@ export function Partners({ partners, locale = "th" }) {
   </section>;
 }
 
-export function ApplyBanner({ locale = "th" }) {
-  const t = labels[locale];
+export function ApplyBanner({ locale = "th", copy: t = labels[locale] }) {
   return <section className="apply-banner">
     <h2><GraduationCap aria-hidden size={32} />{t.applyBase}<span className="accent">{t.internshipBase}</span></h2>
     <Link className="primary" href={localePath(locale, "/internships/apply")}>{t.applyForm}<ArrowRight size={20} aria-hidden /></Link>
