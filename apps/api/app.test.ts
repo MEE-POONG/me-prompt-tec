@@ -317,6 +317,55 @@ test("email registration, Google linking, one-use recovery and session revocatio
   assert.equal((await post("confirm",{token:challengeToken,password:initial})).statusCode,400);
 });
 
+test("adding an admin reports mail acceptance and allows recovery after an SMTP failure", async () => {
+  const root = await session();
+  const email = "new-admin@example.test";
+  const failedEmail = "invite-retry@example.test";
+  const add = (email: string) =>
+    app.inject({ method: "POST", url: "/api/admin/members", headers: root, payload: { email } });
+  const signIn = (email: string, password: string) =>
+    app.inject({
+      method: "POST",
+      url: "/api/admin/auth/password",
+      headers: { origin },
+      remoteAddress: "127.0.0.12",
+      payload: { email, password },
+    });
+
+  const created = await add(email);
+  assert.equal(created.statusCode, 201);
+  assert.deepEqual(created.json(), { created: true, emailAccepted: true });
+  const initialPassword = temporaryDelivered.get(email);
+  assert.ok(initialPassword);
+  assert.equal((await add(email)).statusCode, 409);
+  assert.equal(temporaryDelivered.get(email), initialPassword);
+  assert.equal((await signIn(email, initialPassword)).statusCode, 204);
+
+  failTemporaryFor.add(failedEmail);
+  try {
+    const failed = await add(failedEmail);
+    assert.equal(failed.statusCode, 201);
+    assert.deepEqual(failed.json(), { created: true, emailAccepted: false });
+    assert.equal(temporaryDelivered.has(failedEmail), false);
+    const member = await db.store.access.credential(failedEmail);
+    assert.ok(member);
+    assert.equal(member.passwordHash, null);
+  } finally {
+    failTemporaryFor.delete(failedEmail);
+  }
+  const retryMember = await db.store.access.credential(failedEmail);
+  assert.ok(retryMember);
+  const retry = await app.inject({
+    method: "POST",
+    url: `/api/admin/members/${retryMember.id}/reset-password`,
+    headers: root,
+  });
+  assert.equal(retry.statusCode, 202);
+  const newPassword = temporaryDelivered.get(failedEmail);
+  assert.ok(newPassword);
+  assert.equal((await signIn(failedEmail, newPassword)).statusCode, 204);
+});
+
 test("root admins can reset an employee by email, while profiles require an OTP", async () => {
   const ownerHeaders = await session();
   const roleName = "Security QA " + randomUUID().slice(0, 6);

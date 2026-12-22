@@ -152,6 +152,12 @@ p { color: var(--body); }
   }
 }
 .site-header { border-bottom: 1px solid var(--line); }
+.site-header[data-story-header] {
+  position: sticky;
+  inset-block-start: var(--story-header-offset, 0px);
+  z-index: 12;
+  background: var(--page);
+}
 .header-inner {
   display: flex;
   align-items: center;

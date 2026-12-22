@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { labels, localePath } from "../lib/i18n.mjs";
+import { FragmentLink } from "./fragment-link.jsx";
 
 const links = [
   { href: "/#about", label: "introduction" },
@@ -15,7 +16,7 @@ const links = [
   { href: "/about", label: "about" },
 ];
 
-function Brand({ company, locale }) {
+export function Brand({ company, locale }) {
   return <Link className="brand" href={localePath(locale, "/")} aria-label={labels[locale].home}>
     <img src={company?.logo_url || "/media/me-logo.webp"} alt={company?.logo_alt || ""} width="59" height="29" />
     <span>{company?.name || "ME PROMPT TEC"}</span>
@@ -39,7 +40,7 @@ function useTheme() {
   }];
 }
 
-export function SiteFrame({ company, children, locale }) {
+export function SiteFrame({ brand, children, locale }) {
   const pathname = usePathname();
   const plainPath = localePath("th", pathname || "/");
   const alternate = locale === "th" ? "en" : "th";
@@ -60,10 +61,10 @@ export function SiteFrame({ company, children, locale }) {
   }, [open]);
 
   return <>
-    <a href="#main" className="skip-link">{t.skip}</a>
+    <FragmentLink href="#main" className="skip-link">{t.skip}</FragmentLink>
     <header className="site-header container">
       <div className="header-inner">
-        <Brand company={company} locale={locale} />
+        {brand}
         <nav className={open ? "main-nav is-open" : "main-nav"} id="site-navigation" aria-label={t.nav}>
           {links.map(({ href, label }) => <Link key={href} href={localePath(locale, href)} onClick={() => setOpen(false)}
             aria-current={plainPath === href || plainPath.startsWith(href + "/") ? "page" : undefined}>{t[label]}</Link>)}
@@ -87,9 +88,9 @@ export function SiteFrame({ company, children, locale }) {
         </div>
       </div>
     </header>
-    <main id="main" className="container">{children}</main>
+    <main id="main" className="container" tabIndex={-1}>{children}</main>
     <footer className="site-footer container">
-      <Brand company={company} locale={locale} />
+      {brand}
       <nav aria-label={t.footer}>{links.map(({ href, label }) => <Link href={localePath(locale, href)} key={href}>{t[label]}</Link>)}</nav>
       <Link href={localePath(locale, "/privacy")}>{t.privacy}</Link>
     </footer>

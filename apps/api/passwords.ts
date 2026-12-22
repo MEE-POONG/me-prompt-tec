@@ -17,7 +17,12 @@ import {
 export interface AccountMailer {
   send(email: string, purpose: Purpose, url: string): Promise<void>;
   sendOtp(email: string, code: string): Promise<void>;
-  sendTemporaryPassword(email: string, password: string, name: string): Promise<void>;
+  sendTemporaryPassword(
+    email: string,
+    password: string,
+    name: string,
+    purpose?: "invite" | "reset",
+  ): Promise<void>;
 }
 export const newPassword = z.string().min(12).max(256);
 export const tokenDigest = (v: string) => createHash("sha256").update(v).digest("hex");

@@ -143,32 +143,33 @@ export function accountMailer(
         }),
       });
     },
-    async sendTemporaryPassword(to, password, name) {
-      const title = "รหัสผ่านชั่วคราวสำหรับหลังบ้าน";
-      const greeting = name.trim() ? `สวัสดี ${escapeHtml(name.trim())}` : "สวัสดีทีมงาน";
-      await transport.sendMail({
+    async sendTemporaryPassword(to, password, name, purpose = "reset") {
+      const invitation = purpose === "invite";
+      const title = invitation ? "บัญชีหลังบ้านของคุณถูกสร้างแล้ว" : "รหัสผ่านชั่วคราวสำหรับหลังบ้าน";
+      const greeting = name.trim() ? `สวัสดี ${name.trim()}` : "สวัสดีทีมงาน";
+      const introduction = invitation
+        ? "แอดมินสูงสุดสร้างบัญชีให้คุณ ใช้อีเมลนี้และรหัสผ่านด้านล่างเพื่อเข้าสู่ระบบ บัญชีจะใช้งานหลังบ้านได้เมื่อแอดมินอนุมัติ"
+        : "แอดมินสูงสุดได้สร้างรหัสผ่านใหม่ให้บัญชีหลังบ้านของคุณ";
+      const nextStep = invitation
+        ? "หลังบัญชีได้รับอนุมัติ ให้เปลี่ยนรหัสผ่านที่หน้าโปรไฟล์ของฉัน หากคุณไม่รู้จักบัญชีนี้ โปรดติดต่อแอดมินสูงสุด"
+        : "เข้าสู่ระบบแล้วเปลี่ยนรหัสผ่านที่หน้าโปรไฟล์ของฉัน หากคุณไม่ได้ขอรีรหัส โปรดติดต่อแอดมินสูงสุดทันที";
+      const delivery = await transport.sendMail({
         from,
         to,
         subject: "ME PROMPT TEC · " + title,
-        text:
-          title +
-          "\n\n" +
-          (name.trim() ? `สวัสดี ${name.trim()}\n` : "") +
-          "รหัสผ่านชั่วคราวของคุณคือ: " +
-          password +
-          "\n\nเข้าสู่ระบบแล้วเปลี่ยนรหัสผ่านอีกครั้งที่โปรไฟล์ของฉัน หากคุณไม่ได้ขอให้รีรหัส กรุณาแจ้งแอดมินสูงสุดทันที",
+        text: [title, greeting, introduction, "รหัสผ่านของคุณ: " + password, nextStep].join("\n\n"),
         html: emailHtml({
-          preheader: "แอดมินสูงสุดสร้างรหัสผ่านชั่วคราวให้บัญชีของคุณ",
+          preheader: invitation ? "รหัสผ่านสำหรับเข้าหลังบ้านครั้งแรก" : "แอดมินสูงสุดสร้างรหัสผ่านใหม่ให้บัญชีของคุณ",
           eyebrow: "SECURITY · ADMIN",
           title,
           lead: greeting,
           content:
-            `<p>แอดมินสูงสุดได้สร้างรหัสผ่านสุ่มใหม่ให้บัญชีหลังบ้านของคุณ</p>` +
+            `<p>${escapeHtml(introduction)}</p>` +
             `<div style="margin:22px 0;padding:18px 20px;border:1px solid #c7d2e2;border-radius:12px;background:#edf3fb;text-align:center;color:#101d39;font-size:20px;letter-spacing:.08em;font-weight:800;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;word-break:break-all;">${escapeHtml(password)}</div>` +
-            `<p>เข้าสู่ระบบแล้วไปที่ <strong>โปรไฟล์ของฉัน</strong> เพื่อเปลี่ยนเป็นรหัสผ่านที่คุณจำได้ และอย่าส่งต่อรหัสนี้ให้ผู้อื่น</p>` +
-            `<p style="color:#9e2539;font-size:13px;">ถ้าคุณไม่ได้เป็นผู้ขอให้รีรหัส ให้ติดต่อแอดมินสูงสุดทันทีและอย่าใช้รหัสนี้</p>`,
+            `<p>${escapeHtml(nextStep)} อย่าส่งต่อรหัสนี้ให้ผู้อื่น</p>`,
         }),
       });
+      if (!delivery.accepted.length) throw new Error("SMTP did not accept the recipient");
     },
   };
 }

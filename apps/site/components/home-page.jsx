@@ -1,29 +1,22 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, GraduationCap, UsersRound } from "lucide-react";
+import { ConnectedStory, ConnectedStoryPending } from "./connected-story.jsx";
 import { ApplyBanner, NetworkSection, Partners, People, Projects, SectionTitle, Services } from "./content.jsx";
-import { HeroArt, Reveal } from "./motion.jsx";
+import { ScrollToDeferredFragment } from "./fragment-link.jsx";
 import { cohortPeople, getSite } from "../lib/site-data.mjs";
 import { labels, localePath } from "../lib/i18n.mjs";
 
-export default async function Home({ locale }) {
+async function HomeContent({ locale, staticView }) {
   const t = labels[locale];
   const data = await getSite(locale);
   const { company } = data;
   const spotlight = data.projects.filter((project) => project.featured);
   const latest = data.cohorts.find((cohort) => cohort.id === data.latest_cohort_id);
   return <>
-    <Reveal className="hero">
-      <div className="hero-copy" data-enter>
-        <h1>{company?.headline || t.headline}{(company?.headline_accent || !company?.headline) && <>
-          <br /><span className="accent">{company?.headline_accent || t.accent}</span>
-        </>}</h1>
-        <p>{company?.summary || t.summary}</p>
-        <Link className="primary" href={localePath(locale, "/projects")}>{t.explore}<ArrowRight size={20} aria-hidden /></Link>
-      </div>
-      <HeroArt locale={locale} />
-    </Reveal>
+    <ConnectedStory data={data} locale={locale} staticView={staticView} />
     {data.unavailable && <p className="empty" role="status">{t.loadCompanyError}</p>}
-    <section className="content-section" id="projects">
+    <section className="content-section" id="projects" tabIndex={-1}>
       <SectionTitle first={t.workBase} accent={t.our} href="/projects" link={t.allProjects} locale={locale} />
       <Projects projects={(spotlight.length ? spotlight : data.projects).slice(0, 2)} locale={locale} />
     </section>
@@ -50,5 +43,14 @@ export default async function Home({ locale }) {
     <NetworkSection nodes={data.network_nodes} edges={data.network_edges} locale={locale} />
     <Partners partners={data.partners} locale={locale} />
     <ApplyBanner locale={locale} />
+    <ScrollToDeferredFragment />
   </>;
+}
+
+export default function Home({ locale, staticView = false }) {
+  if (staticView) return <HomeContent locale={locale} staticView />;
+
+  return <Suspense fallback={<ConnectedStoryPending locale={locale} />}>
+    <HomeContent locale={locale} />
+  </Suspense>;
 }

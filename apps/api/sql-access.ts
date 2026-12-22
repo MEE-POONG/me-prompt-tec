@@ -191,11 +191,12 @@ export function sqlAccess(db: Database): AccessStore {
     async editProfile(id, name) {
       return (await db.query("UPDATE admin_members SET name=$2 WHERE id=$1 AND (root OR status='approved') RETURNING id", [id, name])).rows.length > 0;
     },
-    async invite(email) {
-      await db.query("INSERT INTO admin_members(id,email) VALUES ($1,$2)", [
-        randomUUID(),
-        email,
+    async invite(email, passwordHash) {
+      const id = randomUUID();
+      await db.query("INSERT INTO admin_members(id,email,password_hash) VALUES ($1,$2,$3)", [
+        id, email, passwordHash,
       ]);
+      return id;
     },
     async resetPassword(id, passwordHash) {
       return db.transaction(async tx => {

@@ -130,7 +130,7 @@ export interface AccessStore {
   revoke(hash: string): Promise<void>;
   directory(actorId: string): ReturnType<typeof memberDirectory>;
   editProfile(actorId: string, name: string): Promise<boolean>;
-  invite(email: string): Promise<void>;
+  invite(email: string, passwordHash: string | null): Promise<string>;
   resetPassword(
     id: string,
     passwordHash: string,

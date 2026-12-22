@@ -275,13 +275,32 @@ export async function adminSession(
     );
     secured.get("/members", async req => (await db.directory(req.account!.id)).members);
     secured.get("/members/directory", async req => db.directory(req.account!.id));
-    secured.post("/members", async (req, reply) => {
-      const { email } = z.strictObject({ email: emailField }).parse(req.body);
-      if (email === owner)
-        return reply.code(409).send({ error: "Owner account is reserved" });
-      await db.invite(email);
-      return reply.code(201).send({ created: true });
-    });
+    secured.post(
+      "/members",
+      { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+      async (req, reply) => {
+        const { email } = z.strictObject({ email: emailField }).parse(req.body);
+        if (email === owner)
+          return reply.code(409).send({ error: "Owner account is reserved" });
+        const password = mailer ? temporaryPassword() : null;
+        const passwordHash = password ? await hashPassword(password) : null;
+        const id = await db.invite(email, passwordHash);
+        if (!mailer || !password || !passwordHash)
+          return reply.code(201).send({ created: true, emailAccepted: false });
+        try {
+          await mailer.sendTemporaryPassword(email, password, "", "invite");
+        } catch (error) {
+          req.log.warn({ responseCode: (error as { responseCode?: number })?.responseCode }, "Admin invite email was not confirmed");
+          try {
+            await db.restorePassword(id, null, passwordHash);
+          } catch {
+            req.log.error("Failed to clear the undelivered initial password");
+          }
+          return reply.code(201).send({ created: true, emailAccepted: false });
+        }
+        return reply.code(201).send({ created: true, emailAccepted: true });
+      },
+    );
     const param = z.object({ id: z.uuid() });
     secured.post(
       "/members/:id/reset-password",

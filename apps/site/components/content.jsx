@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, BriefcaseBusiness, Cable, FolderOpen, GraduationCap, Layers3, LifeBuoy, Monitor, Network as NetworkIcon, UserRound } from "lucide-react";
 import { CardShadow, Reveal } from "./motion.jsx";
 import { NetworkDiagram } from "./network.jsx";
+import { serviceAnchor } from "../lib/connected-scenes.mjs";
 import { labels, localePath } from "../lib/i18n.mjs";
 
 export function SectionTitle({ first, accent, href, link, icon: Icon, locale = "th" }) {
@@ -51,7 +52,7 @@ export function People({ people, compact = false, locale = "th", empty = labels[
 
 export function NetworkSection({ nodes, edges, locale = "th" }) {
   const t = labels[locale];
-  return <section className="content-section network-section" id="network">
+  return <section className="content-section network-section" id="network" tabIndex={-1}>
     <SectionTitle first={t.network} accent={t.ourSystems} icon={NetworkIcon} />
     {nodes.length ? <>
       <p className="network-help">{t.networkIntro}</p>
@@ -64,12 +65,13 @@ const serviceIcons = { web: Monitor, systems: Layers3, integration: Cable, suppo
 
 export function Services({ services, locale }) {
   const t = labels[locale];
-  return <section className="content-section" id="services">
+  return <section className="content-section" id="services" tabIndex={-1}>
     <SectionTitle first={t.servicesBase} accent={t.servicesAccent} icon={BriefcaseBusiness} />
     {services.length ? <Reveal className="services-grid">
       {services.map((service) => {
         const Icon = serviceIcons[service.icon] || BriefcaseBusiness;
-        return <article className={service.website_url ? "service-card interactive-card" : "service-card"} key={service.id} data-enter>
+        return <article className={service.website_url ? "service-card interactive-card" : "service-card"}
+          id={serviceAnchor(service.id)} tabIndex={-1} key={service.id} data-enter>
           <span className="service-icon"><Icon size={25} strokeWidth={1.8} aria-hidden /></span>
           <h3>{service.name}</h3>
           {service.description && <p>{service.description}</p>}

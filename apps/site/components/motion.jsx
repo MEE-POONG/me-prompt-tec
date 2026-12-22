@@ -6,7 +6,7 @@ import Tilt from "react-parallax-tilt";
 import { clamp, projectTilt } from "../lib/motion.mjs";
 import { labels } from "../lib/i18n.mjs";
 
-function useMotionPreferences() {
+export function useMotionPreferences() {
   const [settings, setSettings] = useState({ reduced: true, pointer: false });
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");

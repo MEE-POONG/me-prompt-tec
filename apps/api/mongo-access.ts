@@ -184,15 +184,18 @@ export function mongoAccess(db: PrismaClient): AccessStore {
     async editProfile(id, name) {
       return (await db.adminMember.updateMany({ where: { id, OR: [{ root: true }, { status: "approved" }] }, data: { name } })).count > 0;
     },
-    async invite(email) {
+    async invite(email, passwordHash) {
+      const id = randomUUID();
       await db.adminMember.create({
         data: {
-          id: randomUUID(),
+          id,
           email,
           subject: "invite:" + randomUUID(),
           roleId: null,
+          passwordHash,
         },
       });
+      return id;
     },
     async resetPassword(id, passwordHash) {
       return db.$transaction(async tx => {
