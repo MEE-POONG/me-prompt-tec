@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "node scripts/preview.ts --configured",
+    "dev": "npm run dev --workspace=site",
     "dev:connected": "node scripts/preview.ts --configured",
     "dev:api": "node --env-file-if-exists=.env --watch apps/api/server.ts",
     "start:api": "node --env-file-if-exists=.env apps/api/server.ts",
@@ -17,6 +17,7 @@
     "dev:admin": "npm --prefix ../me-prompt-tec-b run dev",
     "build": "npm run build --workspace=site && npm --prefix ../me-prompt-tec-b run build",
     "preview:demo": "node scripts/preview.ts",
+    "preview:ai-express": "node scripts/preview.ts --ai-express",
     "postinstall": "prisma generate --schema prisma/mongodb.prisma",
     "db:generate": "prisma generate --schema prisma/mongodb.prisma",
     "db:push": "node scripts/prisma.ts push",

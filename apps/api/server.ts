@@ -4,11 +4,14 @@ import { settings, loginOptions, openStore } from "./config.ts";
 import { resourceImages } from "./resource-images.ts";
 
 const production = settings.NODE_ENV === "production";
-const origin = settings.ADMIN_ORIGIN ?? "http://127.0.0.1:4318";
+const origin = (settings.ADMIN_ORIGIN ?? "http://127.0.0.1:4318").replace(/\/$/, "");
+const expressOrigin = settings.AI_EXPRESS_ORIGIN ?? (production ? undefined : "http://127.0.0.1:20011");
 if (production && !settings.DATABASE_URL)
   throw new Error("Production requires DATABASE_URL");
 if (production && !origin.startsWith("https://"))
   throw new Error("Production requires an HTTPS admin origin");
+if (production && expressOrigin && !expressOrigin.startsWith("https://"))
+  throw new Error("Production requires an HTTPS AI Express origin");
 const auth = loginOptions(origin);
 const db = await openStore(
   settings.DATABASE_URL,
@@ -23,6 +26,12 @@ try {
     logger: true,
     trustProxy: settings.TRUSTED_PROXY || false,
     resource: resourceImages(settings),
+    aiExpress: expressOrigin ? {
+      origin: expressOrigin,
+      file: resolve(settings.AI_EXPRESS_DATA_FILE ?? ".data/ai-express.sqlite"),
+      ownerEmail: settings.AI_EXPRESS_ADMIN_EMAIL,
+      githubToken: settings.AI_EXPRESS_GITHUB_TOKEN,
+    } : undefined,
   });
   app.addHook("onClose", db.close);
   await app.listen({

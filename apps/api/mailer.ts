@@ -121,7 +121,23 @@ export function accountMailer(
         }),
       });
     },
-    async sendOtp(to, code) {
+    async sendOtp(to, code, purpose = "password") {
+      if (purpose === "ai-express") {
+        const title = "รหัสเข้าสู่ระบบ AI Express";
+        const instruction = "กรอกรหัสนี้ในหน้าเข้าสู่ระบบ AI Express ภายใน 5 นาที";
+        const result = await transport.sendMail({
+          from, to,
+          subject: "ME PROMPT TEC · " + title,
+          text: title + "\n\nรหัสของคุณคือ " + code + "\n" + instruction +
+            "\nรหัสใช้ได้ครั้งเดียว หากคุณไม่ได้เป็นผู้ขอ ให้ละเว้นอีเมลนี้",
+          html: emailHtml({
+            preheader: title, eyebrow: "AI EXPRESS · OTP", title, lead: instruction,
+            content: `<p style="font-size:32px;letter-spacing:.2em;font-weight:800;color:#1554ec">${escapeHtml(code)}</p><p>รหัสใช้ได้ครั้งเดียว</p>`,
+          }),
+        });
+        if (!result.accepted.includes(to)) throw new Error("AI Express OTP recipient was rejected");
+        return;
+      }
       const title = "รหัส OTP สำหรับเปลี่ยนรหัสผ่าน";
       await transport.sendMail({
         from,

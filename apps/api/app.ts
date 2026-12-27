@@ -9,6 +9,7 @@ import { ZodError } from "zod";
 import { publicRoutes } from "./routes.ts";
 import { adminSession } from "./session.ts";
 import { ResourceImageError, type ResourceImages } from "./resource-images.ts";
+import { aiExpressRoutes, type AiExpressOptions } from "./ai-express/routes.ts";
 
 interface AppOptions {
   store: Store;
@@ -21,6 +22,7 @@ interface AppOptions {
   logger?: boolean;
   trustProxy?: string | boolean;
   resource?: ResourceImages;
+  aiExpress?: AiExpressOptions;
 }
 
 export async function buildApp({
@@ -34,6 +36,7 @@ export async function buildApp({
   logger = false,
   trustProxy = false,
   resource,
+  aiExpress,
 }: AppOptions) {
   if (noticeVersion && noticeVersion.length > 80)
     throw new Error("Invalid privacy notice version");
@@ -101,5 +104,8 @@ export async function buildApp({
     noticeVersion,
     resource,
   });
+  if (aiExpress) {
+    await app.register(aiExpressRoutes, { ...aiExpress, prefix: "/api/ai-express", mailer });
+  }
   return app;
 }

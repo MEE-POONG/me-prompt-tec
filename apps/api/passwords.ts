@@ -16,7 +16,7 @@ import {
 
 export interface AccountMailer {
   send(email: string, purpose: Purpose, url: string): Promise<void>;
-  sendOtp(email: string, code: string): Promise<void>;
+  sendOtp(email: string, code: string, purpose?: "password" | "ai-express"): Promise<void>;
   sendTemporaryPassword(
     email: string,
     password: string,

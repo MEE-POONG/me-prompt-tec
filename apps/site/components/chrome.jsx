@@ -106,6 +106,7 @@ export function SiteFrame({ brand, children, locale, navigation }) {
         <Suspense fallback={<NavigationLinks captions={t} locale={locale} />}>
           <PublishedLinks navigation={navigation} locale={locale} />
         </Suspense>
+        <Link href={localePath(locale, "/ai-express")}>AI Express</Link>
       </nav>
       <Link href={localePath(locale, "/privacy")}>{t.privacy}</Link>
     </footer>

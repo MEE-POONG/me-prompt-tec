@@ -7,7 +7,7 @@ Next.js อยู่ใน `apps/site` ส่วน Fastify API อยู่ใ�
 API อ่าน env ตามลำดับความสำคัญจาก environment ของโปรเซส, `.env` ที่รากโปรเจกต์นี้ และ `../me-prompt-tec-b/.env` ใช้ไฟล์จริงเพียงแห่งเดียวได้ ตัวอย่างใน `.env.example`
 
 - `AUTH_GOOGLE_ID` และ `AUTH_GOOGLE_SECRET` เป็น OAuth client ประเภท Web application
-- `ADMIN_ORIGIN` คือ origin ของหลังบ้าน ในเครื่องใช้ `http://127.0.0.1:4318` เพิ่ม `http://127.0.0.1:4318/api/admin/auth/google/callback` เป็น Authorized redirect URI ของ Google OAuth client ตอน deploy ให้ใช้โดเมน HTTPS จริงและ path เดิม
+- `ADMIN_ORIGIN` คือ origin ของหลังบ้าน ใช้ `http://127.0.0.1:4318` เป็นค่าเริ่มต้นของ Vite และ API ในเครื่อง ถ้าเปลี่ยนพอร์ตหลังบ้านให้เปิด Vite และ API ใหม่ เพิ่ม URL ของหลังบ้านที่ต่อท้ายด้วย `/api/admin/auth/google/callback` เป็น Authorized redirect URI ของ Google OAuth client ตอน deploy ให้ใช้โดเมน HTTPS จริงและ path เดิม
 - `ADMIN_EMAIL` คืออีเมล Google ของแอดมินสูงสุด ระบบผูกบัญชีนี้กับ Google subject เมื่อเข้าใช้ครั้งแรก หรือยืนยันสิทธิ์ในกล่องอีเมลนี้ผ่านลิงก์สมัครสมาชิกเพื่อใช้รหัสผ่าน หากใช้บัญชีที่ Google ไม่ได้ดูแลโดเมนอีเมล ให้กำหนด `ADMIN_GOOGLE_SUB` เป็น subject ของเจ้าของที่ตรวจสอบแล้วด้วย
 - `DATABASE_URL` ใช้ MongoDB replica set หรือ Atlas เมื่อใช้ MongoDB ระบบอ่านและเขียนผ่าน Prisma รวมถึงข้อมูลเว็บไซต์ ความสัมพันธ์ ใบสมัคร เซสชัน สมาชิก และสิทธิ์
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` ใช้ส่งอีเมลยืนยัน กู้รหัสผ่าน OTP และรหัสผ่านชั่วคราว เลือก `SMTP_FROM_EMAIL` หากผู้ส่งต่างจาก SMTP_USER และ `SMTP_FROM_NAME` สำหรับชื่อผู้ส่ง ลิงก์ใช้ครั้งเดียวภายใน 30 นาที การตั้งรหัสผ่านใหม่จะออกจากระบบทุกอุปกรณ์ ใช้เมนู **ลืมรหัสผ่าน** บนหน้าเข้าสู่ระบบได้แม้สมัครด้วย Google มาก่อน
@@ -26,11 +26,12 @@ npm.cmd run db:validate:mongo
 
 ## เปิดใช้ในเครื่อง
 
-- `npm.cmd run dev` หรือ `npm.cmd run dev:connected` เปิดทั้งสามบริการโดยใช้ฐานจาก env
-- `npm.cmd run preview:demo` เปิดหน้าตัวอย่างพร้อมข้อมูลใน `.data/demo` และใช้ Google Login เดียวกันสำหรับหลังบ้าน
+- ถ้าเปิดแยกกัน ให้รัน `npm.cmd run dev` ใน `../me-prompt-tec-b` เพื่อเปิดหลังบ้านและ API แล้วรัน `npm.cmd run dev` ในโฟลเดอร์นี้เพื่อเปิดหน้าบ้านในอีก Terminal
+- `npm.cmd run dev:connected` เปิดหน้าบ้าน หลังบ้าน และ API จาก Terminal เดียวโดยใช้ฐานจาก env
+- `npm.cmd run preview:demo` เปิดหน้าตัวอย่างที่ `http://127.0.0.1:4317` พร้อมข้อมูลใน `.data/demo` และใช้ Google Login เดียวกันสำหรับหลังบ้าน
 - `npm.cmd run dev:api` เปิด API อย่างเดียว และ `npm.cmd run dev:site` เปิดหน้าเว็บอย่างเดียว
 - `npm.cmd run dev:admin` เปิดหลังบ้านพร้อมตรวจ API ถ้าต้องการเปิด Vite อย่างเดียวให้ใช้ `npm.cmd --prefix ../me-prompt-tec-b run dev:ui` แทน
-- หน้าบ้าน `http://127.0.0.1:4317` หลังบ้าน `http://127.0.0.1:4318` และ API `http://127.0.0.1:4319`
+- หน้าบ้าน `http://127.0.0.1:20011` หลังบ้าน `http://127.0.0.1:4318` และ API `http://127.0.0.1:4319`
 - `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build` ใช้ตรวจทั้งโปรเจกต์
 - ทดสอบหน้าหลังบ้านด้วย `npm.cmd --prefix ../me-prompt-tec-b run build` แล้วรัน `npm.cmd run test:admin` บนเครื่องที่มี Chrome ตัวทดสอบเปิดเซิร์ฟเวอร์ที่ 127.0.0.1 พอร์ต 4328 ใช้ PGlite ในหน่วยความจำและกล่องอีเมลจำลอง ภาพผลทดสอบอยู่ใน `output/playwright/`
 
@@ -76,3 +77,11 @@ npm.cmd run db:validate:mongo
 ภาษาไทยใช้ URL เดิม ภาษาอังกฤษอยู่ใต้ `/en` เช่น `/en/about#contact` ช่องภาษาอังกฤษที่เว้นว่างใช้ข้อความหลัก ส่วน **เว็บไซต์โปรเจกต์** ใช้ URL เดียวกันสำหรับ iframe และปุ่มเปิดเว็บในหน้ารายละเอียดผลงาน
 
 ดูขอบเขตเดิมและลำดับพัฒนาใน [PLAN.md](PLAN.md)
+
+## AI Express
+
+หน้า `/ai-express` เข้าจากหน้าผลงานหรือท้ายเว็บ หน้าจัดการเฉพาะส่วนอยู่ที่ `/ai-express/admin` ตั้ง `AI_EXPRESS_ADMIN_EMAIL` เป็นอีเมลเดียวที่รับ OTP จาก SMTP ของบริษัท เซสชันหมดอายุเมื่อไม่มีการใช้งาน 30 นาที
+
+เปิดด้วย `npm.cmd run preview:ai-express` แล้วไปที่ [AI Express ในเครื่อง](http://127.0.0.1:4347/ai-express) ตัวอย่างใช้พอร์ต 4347 และ 4349 กับฐานข้อมูลภายใต้ `.data/ai-express-preview` การส่ง OTP เกิดขึ้นเมื่อขอรหัสในฟอร์ม
+
+ตอนนำขึ้นระบบ ให้ตั้ง `AI_EXPRESS_ORIGIN` เป็น origin HTTPS ของหน้าบ้าน ตั้ง `AI_EXPRESS_DATA_FILE` บนพื้นที่ถาวรของ API และตรวจ `/api/ai-express/health` ผ่าน origin ที่ให้บริการจริง Next.js ส่งคำขอ `/api/ai-express/*` ไปที่ API เดิม ระบบ OTP ใช้หน่วยความจำของโปรเซสเดียว ระบุ `AI_EXPRESS_GITHUB_TOKEN` สำหรับอ่านซอร์สสาธารณะเมื่อต้องการโควตาเพิ่ม

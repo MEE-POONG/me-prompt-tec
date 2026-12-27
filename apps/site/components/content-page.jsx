@@ -6,6 +6,7 @@ import { ApplyBanner, Empty, PageHeading, People, Projects, SectionTitle } from 
 import { cohortPeople, formatDate, getSite, projectsForPeople } from "../lib/site-data.mjs";
 import { labels, localePath, websiteLabels } from "../lib/i18n.mjs";
 import { CardShadow, Reveal } from "./motion.jsx";
+import AiExpressEntry from "./ai-express/entry.jsx";
 
 const sections = { projects: "projects", team: "team", internships: "interns", privacy: "privacy" };
 
@@ -108,7 +109,7 @@ export default async function Page({ params, locale }) {
   if (data.unavailable) return <div className="inner-page"><PageHeading accent={t[sections[section]]} /><Empty>{t.loadContentError}</Empty></div>;
 
   if (section === "projects") {
-    if (!item) return <div className="inner-page"><PageHeading first={t.workBase} accent={t.our} /><Projects projects={data.projects} locale={locale} /></div>;
+    if (!item) return <div className="inner-page"><PageHeading first={t.workBase} accent={t.our} /><AiExpressEntry locale={locale} /><Projects projects={data.projects} locale={locale} /></div>;
     const project = data.projects.find((entry) => entry.slug === item);
     if (!project) notFound();
     return <PortfolioPage project={project} data={data} locale={locale} />;
