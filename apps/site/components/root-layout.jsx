@@ -1,6 +1,7 @@
 import "@fontsource-variable/noto-sans-thai";
 import "../app/site.css";
 import "../app/network-services.css";
+import "../app/website-typography.css";
 import { Suspense } from "react";
 import { Brand, SiteFrame } from "./chrome.jsx";
 import { CircuitBackdrop } from "./motion.jsx";

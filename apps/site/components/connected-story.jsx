@@ -6,6 +6,7 @@ import { FragmentLink } from "./fragment-link.jsx";
 import { connectedScenes, storyCopy } from "../lib/connected-scenes.mjs";
 import { websiteLabels, localePath } from "../lib/i18n.mjs";
 import { websiteImage, websiteOverrides } from "../lib/website-values.mjs";
+import { websiteTypography } from "../lib/website-typography.ts";
 import styles from "./connected-story.module.css";
 
 const introId = "me-connected";
@@ -19,18 +20,31 @@ function StoryCounter({ locale, position, total }) {
   </div>;
 }
 
+function heroMark(data, theme) {
+  const stillKey = `hero-${theme}-still`;
+  const gifKey = `hero-${theme}-gif`;
+  const media = data?.website_content?.media;
+  return {
+    still: websiteImage(data, stillKey),
+    gif: websiteImage(data, gifKey),
+    bundledStill: !media?.[stillKey],
+    bundledGif: !media?.[gifKey],
+  };
+}
+
 function StoryIntro({ locale, data, firstId, total, pending = false }) {
   const t = websiteLabels(data, locale);
   const copy = { ...storyCopy[locale], ...websiteOverrides(data, "story", locale) };
   const company = data?.company;
+  const titleId = pending ? "connected-title-pending" : "connected-title";
 
-  return <section className={styles.intro} aria-labelledby="connected-title">
+  return <section className={styles.intro} aria-labelledby={titleId} {...websiteTypography(data, "connected")}>
     <div className={styles.introCopy}>
       {pending ? <div className={styles.step} aria-hidden="true"><i className={styles.stepSkeleton} /></div> :
         <StoryCounter locale={locale} position={0} total={total} />}
-      <h1 id="connected-title" lang="en">ME <span>Connected</span></h1>
+      <h1 id={titleId} lang="en">ME <span>Connected</span></h1>
       {pending ? <div className={styles.introSkeleton} aria-hidden="true"><i /><i /><i /></div> : <>
-        <p className={styles.introLead}>{company?.headline || t.headline}{" "}
+        <p className={styles.introLead} data-website-heading>{company?.headline || t.headline}{" "}
           {company?.headline_accent || (!company?.headline && t.accent)}</p>
         <p>{company?.summary || t.summary}</p>
         <div className={styles.introActions}>
@@ -44,25 +58,22 @@ function StoryIntro({ locale, data, firstId, total, pending = false }) {
       </>}
     </div>
     <div className={styles.heroArt} aria-hidden="true">
-      <StoryTilt mark={{
-        light: { still: websiteImage(data, "hero-light-still"), gif: websiteImage(data, "hero-light-gif") },
-        dark: { still: websiteImage(data, "hero-dark-still"), gif: websiteImage(data, "hero-dark-gif") },
-      }} />
+      <StoryTilt mark={{ light: heroMark(data, "light"), dark: heroMark(data, "dark") }} />
     </div>
   </section>;
 }
 
-function Chapter({ scene, position, total, locale }) {
+function Chapter({ scene, position, total, locale, typography }) {
   const copy = storyCopy[locale];
   const heading = `${scene.id}-title`;
   const DetailLink = scene.href.startsWith("#") ? FragmentLink : Link;
-  return <section className={styles.chapter} data-story-chapter data-theme={scene.theme} aria-labelledby={heading}>
+  return <section className={styles.chapter} data-story-chapter data-theme={scene.theme} aria-labelledby={heading} {...typography}>
     <div className={styles.chapterCopy}>
       <div data-story-copy>
         <StoryCounter locale={locale} position={position} total={total} />
         <h2 id={heading}>{scene.name}</h2>
         <div className={styles.chapterText}>
-          {scene.lead && <p className={styles.chapterLead}>{scene.lead}</p>}
+          {scene.lead && <p className={styles.chapterLead} data-website-heading>{scene.lead}</p>}
           <p className={styles.description}>{scene.description}</p>
         </div>
         <DetailLink className={styles.chapterLink} href={scene.href} prefetch={false}>
@@ -88,6 +99,7 @@ export function ConnectedStory({ data, locale, staticView }) {
   const scenes = connectedScenes(data, locale);
   const t = websiteLabels(data, locale);
   const copy = { ...storyCopy[locale], ...websiteOverrides(data, "story", locale) };
+  const chapterTypography = websiteTypography(data, "connected-scenes");
   const total = scenes.length;
   const lastPanelId = scenes.at(-1)?.id ?? introId;
   const endingStop = { id: closingId, heading: closingHeading, panelId: lastPanelId };
@@ -99,6 +111,7 @@ export function ConnectedStory({ data, locale, staticView }) {
   const ending = {
     ...endingStop,
     title: copy.closingTitle,
+    typography: websiteTypography(data, "connected"),
     actions: <>
       <Link className={styles.solidLink} href={localePath(locale, "/about#contact")} prefetch={false}>
         {copy.cta}<ArrowUpRight size={20} aria-hidden />
@@ -126,7 +139,7 @@ export function ConnectedStory({ data, locale, staticView }) {
     {scenes.map((scene, index) => (
       <StoryPanel id={scene.id} heading={`${scene.id}-title`} theme={scene.theme}
         ending={scene.id === lastPanelId ? ending : undefined} key={scene.id}>
-        <Chapter scene={scene} position={index + 1} total={total} locale={locale} />
+        <Chapter scene={scene} position={index + 1} total={total} locale={locale} typography={chapterTypography} />
       </StoryPanel>
     ))}
   </StoryMotion>;

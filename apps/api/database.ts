@@ -31,6 +31,7 @@ const migrations: [number, URL][] = [
   [11, new URL("../../db/migrations/011_resource_project_images.sql", import.meta.url)],
   [12, new URL("../../db/migrations/012_company_logo.sql", import.meta.url)],
   [13, new URL("../../db/migrations/013_website_content.sql", import.meta.url)],
+  [14, new URL("../../db/migrations/014_website_typography.sql", import.meta.url)],
 ];
 
 export async function connectDatabase({ connectionString, localPath }: { connectionString?: string; localPath: string }): Promise<Database> {

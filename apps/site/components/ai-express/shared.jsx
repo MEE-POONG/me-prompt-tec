@@ -151,8 +151,8 @@ export function SearchBox({ value, set, placeholder }) {
 export const statuses = {
   pending: 'รอตรวจสอบ',
   reviewing: 'กำลังตรวจสอบ',
-  reviewed: 'ตรวจแล้ว',
-  risk: 'พบความเสี่ยง',
+  reviewed: 'ตรวจแล้ว · ผ่าน',
+  risk: 'ไม่ผ่าน · พบความเสี่ยง',
 }
 export const date = (t) =>
   new Date(t).toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' })

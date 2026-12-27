@@ -195,6 +195,50 @@ test("website content applies only known settings and preserves animated GIF byt
   assert.deepEqual((await app.inject(media)).rawPayload, original.rawPayload);
 });
 
+test("website typography publishes independent heading and body settings per section", async () => {
+  const headers = await session();
+  const anonymous = { origin };
+  const path = "/api/admin/website-content";
+  const read = () => app.inject("/api/public/site").then(result => result.json().website_content.typography);
+  const save = (section: string, payload: Record<string, unknown>, authorization: Record<string, string> = headers) =>
+    app.inject({ method: "PUT", url: `${path}/typography/${section}`, headers: authorization, payload });
+  const standard = { heading: { preset: null, font: null }, body: { preset: null, font: null } };
+  const project = { heading: { preset: 4, font: "sarabun" }, body: { preset: 6, font: null } };
+  const team = { heading: { preset: null, font: null }, body: { preset: null, font: "anuphan" } };
+
+  const initial = (await app.inject({ url: path, headers })).json().typography;
+  assert.equal(initial.presets.heading.length, 6);
+  assert.equal(initial.presets.body.length, 6);
+  assert.equal(Object.keys(initial.fonts).length, 6);
+  assert.deepEqual(initial.sections.find((section: { key: string }) => section.key === "projects").settings, standard);
+  assert.deepEqual(await read(), {});
+
+  assert.equal((await save("projects", project, anonymous)).statusCode, 401);
+  const reader = await session("typography-reader");
+  const access = db.store.access;
+  assert.equal(await access.saveRole(null, { department: "Typography", position: "Reader", grants: { "website-content": ["view"] } }), true);
+  const role = (await access.roles()).find(role => role.department === "Typography" && role.position === "Reader");
+  assert.ok(role);
+  const { member } = (await app.inject({ url: "/api/admin/session", headers: reader })).json();
+  assert.equal(await access.editMember("owner", member.id, { name: member.name, status: "approved", roleId: role.id }), true);
+  assert.equal((await app.inject({ url: path, headers: reader })).statusCode, 200);
+  assert.equal((await save("projects", project, reader)).statusCode, 403);
+
+  assert.equal((await save("constructor", project)).statusCode, 404);
+  assert.equal((await save("projects", { ...project, heading: { preset: 7, font: null } })).statusCode, 400);
+  assert.equal((await save("projects", { ...project, body: { preset: 1, font: "arbitrary-css" } })).statusCode, 400);
+  assert.equal((await save("projects", project)).statusCode, 200);
+  assert.equal((await save("team", team)).statusCode, 200);
+  assert.deepEqual(await read(), { projects: project, team });
+  const reloaded = (await app.inject({ url: path, headers })).json().typography.sections;
+  assert.deepEqual(reloaded.find((section: { key: string }) => section.key === "projects").settings, project);
+
+  assert.equal((await save("projects", standard)).statusCode, 200);
+  assert.deepEqual(await read(), { team });
+  assert.equal((await save("team", standard)).statusCode, 200);
+  assert.deepEqual(await read(), {});
+});
+
 test("services show publicly in display order only after publication", async () => {
   const headers = await session();
   const draft = await create("services", {

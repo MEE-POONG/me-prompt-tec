@@ -7,17 +7,15 @@ import {
   ListChecks,
   Hand,
   Ban,
+  Wrench,
   CheckCircle2,
   Circle,
   BookOpen,
-  ChevronDown,
-  ArrowRight,
-  Copy as Documents,
   ArrowLeft,
   Download,
   Send,
 } from 'lucide-react'
-import { api, Heading, ErrorLine, CopyButton, SearchBox } from './shared.jsx'
+import { api, Heading, ErrorLine, CopyButton } from './shared.jsx'
 import { FragmentLink } from '../fragment-link.jsx'
 const fields = [
   ['goal', 'เป้าหมาย', 'อยากให้ OpenBot ช่วยทำอะไร เช่น เขียนแคปชันขายน้ำพริก 5 แบบ', Target],
@@ -38,7 +36,7 @@ export function Builder() {
   }, [result])
   async function submit(e) {
     e.preventDefault()
-    if (count !== 4 || busy) return
+    if (count !== fields.length || busy) return
     wait(true)
     fail('')
     try {
@@ -57,7 +55,7 @@ export function Builder() {
         sub={
           result
             ? 'คัดลอกไปวางใน AI ที่เข้าถึง OpenBot ของคุณ ตรวจแผนก่อนอนุมัติให้เปลี่ยนค่า'
-            : 'กรอกให้ครบ 4 ข้อ เพื่อให้ AI วิเคราะห์งานและวางแผนตั้งค่า OpenBot'
+            : 'กรอกข้อมูลหลัก 4 ข้อ และระบุเครื่องมือที่ใช้ได้ตามต้องการ'
         }
       >
         สร้าง Prompt สำหรับ <em>OpenBot</em>
@@ -117,6 +115,28 @@ export function Builder() {
                 />
               </label>
             ))}
+            <div className="task">
+              <label htmlFor="aix-prompt-tools">
+                <span className="num" aria-hidden="true">05</span>
+                <Wrench aria-hidden="true" />
+                <span>ซอฟต์แวร์หรือเครื่องมือ</span>
+              </label>
+              <div>
+                <input
+                  id="aix-prompt-tools"
+                  aria-describedby="aix-prompt-tools-hint"
+                  maxLength={1400}
+                  spellCheck={false}
+                  disabled={busy}
+                  value={values.tools || ''}
+                  onChange={(e) => set({ ...values, tools: e.target.value })}
+                  placeholder="เช่น Blender, FFmpeg, Photoshop"
+                />
+                <small id="aix-prompt-tools-hint">
+                  ไม่บังคับ · คั่นชื่อด้วยจุลภาค (,) ให้ OpenBot เลือกใช้ตามความเหมาะสม
+                </small>
+              </div>
+            </div>
             <div className="line">
               <button
                 type="button"
@@ -148,14 +168,14 @@ export function Builder() {
             <img src="/media/ai-express/art6.webp" alt="" />
             <div className="line">
               <strong>ความครบถ้วน</strong>
-              <b aria-live="polite">{count} / 4</b>
+              <b aria-live="polite">{count} / {fields.length}</b>
             </div>
             <div className="progress">
               {fields.map(([key], i) => (
                 <span className={count > i ? 'on' : ''} key={key} />
               ))}
             </div>
-            <button className="btn primary" disabled={busy || count < 4}>
+            <button className="btn primary" disabled={busy || count < fields.length}>
               <Send />
               {busy ? 'กำลังสร้าง…' : 'ขอ Prompt'}
             </button>
@@ -168,118 +188,6 @@ export function Builder() {
           </div>
         </form>
       )}
-    </section>
-  )
-}
-const examples = [
-  [
-    'สรุปงาน',
-    'เปลี่ยนบันทึกประชุมเป็นรายการงาน',
-    'ช่วยสรุปบันทึกต่อไปนี้เป็นรายการงาน ระบุชื่องาน ผู้รับผิดชอบ และกำหนดส่ง ถ้าขาดข้อมูลให้เขียนว่า “ยังไม่ระบุ” ใช้เฉพาะข้อมูลที่ให้\n\nเมย์ส่งแบบหน้าแรกวันพุธ ต้นตรวจ API วันศุกร์ ส่วนคู่มือยังไม่ได้ตกลงว่าใครทำ',
-    '1. ส่งแบบหน้าแรก · เมย์ · วันพุธ\n2. ตรวจ API · ต้น · วันศุกร์\n3. จัดทำคู่มือ · ยังไม่ระบุ · ยังไม่ระบุ',
-    'ตรวจว่ามีครบ 3 งานและไม่มีการเดาชื่อคนทำคู่มือ',
-  ],
-  [
-    'การตลาด',
-    'เขียนแคปชันขายน้ำพริก',
-    'เขียนแคปชันขายน้ำพริก 5 แบบ แบบละไม่เกิน 3 บรรทัด ใส่ราคากระปุกละ 59 บาททุกแบบ ห้ามเติมสรรพคุณหรือโปรโมชัน หยุดเมื่อครบ 5 แบบ ไม่ต้องโพสต์',
-    '1. มื้อนี้มีผักแล้วหรือยัง? เติมน้ำพริกอีกกระปุก แค่ 59 บาท\n2. น้ำพริกคู่ข้าวสวย กระปุกละ 59 บาท ทักมาสั่งได้เลย\n3. ทีมผักลวกต้องลอง น้ำพริกกระปุกละ 59 บาท\n4. วันนี้กินอะไรดี? ไข่ต้มกับน้ำพริกสักกระปุก 59 บาท\n5. ชวนเพื่อนมาจิ้มน้ำพริกด้วยกัน กระปุกละ 59 บาท',
-    'นับให้ครบ 5 แบบ ตรวจราคาและคำกล่าวอ้างก่อนโพสต์',
-  ],
-  [
-    'เขียนโค้ด',
-    'รวมราคาสินค้าด้วย JavaScript',
-    'เขียนฟังก์ชัน total(items) ด้วย JavaScript รับอาร์เรย์ที่มี price และ qty เป็นตัวเลข คืนผลรวมราคา × จำนวน ใช้ reduce โดยไม่ติดตั้งแพ็กเกจ แสดงตัวอย่าง 2 กรณี รวมกรณีอาร์เรย์ว่าง',
-    'function total(items) {\n  return items.reduce((sum, item) =>\n    sum + item.price * item.qty, 0)\n}\ntotal([{ price: 59, qty: 2 }]) // 118\ntotal([]) // 0',
-    'เรียกฟังก์ชันในโปรเจกต์ทดลองแล้วเทียบกับ 118 และ 0',
-  ],
-  [
-    'จัดทีม AI',
-    'วางแผนตรวจบทความก่อนเผยแพร่',
-    'เป็นหัวหน้างาน ช่วยวางแผนตรวจบทความ 1 ชิ้น ใช้ลูกมือ 1 ตัวและที่ปรึกษาที่อ่านอย่างเดียว ระบุหน้าที่ เกณฑ์ผ่าน และจุดหยุด แก้ได้ 2 รอบ ห้ามเผยแพร่หรือแก้ต้นฉบับ เสนอแผนแล้วรอยืนยัน',
-    'หัวหน้างานแยกข้ออ้างที่ต้องตรวจและเก็บต้นฉบับไว้\nลูกมือทำสำเนา ตรวจคำผิด และแนบหลักฐานของแต่ละข้ออ้าง\nที่ปรึกษาอ่านสำเนาและแจ้งเฉพาะจุดที่ขาดหลักฐาน\nผ่านเมื่อทุกข้อมีที่มาหรือถูกทำเครื่องหมายว่ายังยืนยันไม่ได้\nหยุดเมื่อผ่านหรือครบ 2 รอบ ส่งผลให้เจ้าของตัดสินใจ',
-    'ตรวจว่าที่ปรึกษาไม่มีหน้าที่แก้ต้นฉบับและไม่มีขั้นตอนโพสต์อัตโนมัติ',
-  ],
-]
-export function Examples() {
-  const [category, choose] = useState('ทั้งหมด'),
-    [query, search] = useState(''),
-    [open, toggle] = useState(null)
-  const rows = examples.filter(
-    ([tag, title, prompt]) =>
-      (category === 'ทั้งหมด' || category === tag) &&
-      (title + prompt).toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  return (
-    <section className="aix-section" id="examples" aria-labelledby="aix-examples-title" tabIndex={-1}>
-      <Heading
-        Icon={BookOpen}
-        id="aix-examples-title"
-        sub="คัดลอกไปลองในแชต AI แล้วเทียบกับผลลัพธ์ตัวอย่างและเกณฑ์ตรวจงาน"
-      >
-        ตัวอย่าง <em>Prompt</em>
-      </Heading>
-      <div className="toolbar">
-        {['ทั้งหมด', ...new Set(examples.map((r) => r[0]))].map((c) => (
-          <button
-            className={'btn small ' + (c === category ? 'primary' : '')}
-            key={c}
-            aria-pressed={c === category}
-            onClick={() => {
-              choose(c)
-              toggle(null)
-            }}
-          >
-            {c}
-          </button>
-        ))}
-        <SearchBox
-          set={(v) => {
-            search(v)
-            toggle(null)
-          }}
-          value={query}
-          placeholder="ค้นหาตัวอย่าง"
-        />
-      </div>
-      {!rows.length && <p className="empty">ไม่พบตัวอย่าง ลองใช้คำค้นอื่น</p>}
-      {rows.map(([tag, title, prompt, result, tip], i) => {
-        const expanded = open === null ? i === 0 : open === title
-        return (
-          <article className="panel example" key={title}>
-            <button
-              className="expand"
-              aria-expanded={expanded}
-              onClick={() => toggle(expanded ? '' : title)}
-            >
-              <Documents />
-              {title}
-              <ChevronDown />
-            </button>
-            {expanded && (
-              <>
-                <div className="duo">
-                  <div>
-                    <div className="line">
-                      <h3>Prompt</h3>
-                      <CopyButton value={prompt} />
-                    </div>
-                    <pre>{prompt}</pre>
-                  </div>
-                  <ArrowRight />
-                  <div>
-                    <h3>ผลลัพธ์ตัวอย่าง</h3>
-                    <pre>{result}</pre>
-                  </div>
-                </div>
-                <p>
-                  <strong>วิธีตรวจงาน</strong> · {tip}
-                </p>
-              </>
-            )}
-          </article>
-        )
-      })}
     </section>
   )
 }

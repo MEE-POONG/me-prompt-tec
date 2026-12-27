@@ -59,7 +59,7 @@ export function sqlStore(db: Database): Store {
     access: sqlAccess(db),
     website: {
       async list() {
-        return (await db.query<WebsiteEntry>("SELECT key,th,en,filename,mime FROM website_content")).rows;
+        return (await db.query<WebsiteEntry>("SELECT key,th,en,filename,mime,typography FROM website_content")).rows;
       },
       async image(key) {
         return (await db.query<{ mime: string | null; data: Uint8Array | null }>(
@@ -67,12 +67,13 @@ export function sqlStore(db: Database): Store {
         )).rows[0];
       },
       async save(key, value) {
-        const values = "data" in value ? [key, null, null, value.filename, value.mime, Buffer.from(value.data)]
-          : [key, value.th, value.en, null, null, null];
+        const values = "data" in value ? [key, null, null, value.filename, value.mime, Buffer.from(value.data), null]
+          : "th" in value ? [key, value.th, value.en, null, null, null, null]
+          : [key, null, null, null, null, null, JSON.stringify(value.typography)];
         const { rows } = await db.query<WebsiteEntry>(
-          `INSERT INTO website_content (key,th,en,filename,mime,data) VALUES ($1,$2,$3,$4,$5,$6)
-           ON CONFLICT (key) DO UPDATE SET th=$2,en=$3,filename=$4,mime=$5,data=$6
-           RETURNING key,th,en,filename,mime`, values,
+          `INSERT INTO website_content (key,th,en,filename,mime,data,typography) VALUES ($1,$2,$3,$4,$5,$6,$7)
+           ON CONFLICT (key) DO UPDATE SET th=$2,en=$3,filename=$4,mime=$5,data=$6,typography=$7
+           RETURNING key,th,en,filename,mime,typography`, values,
         );
         return rows[0];
       },

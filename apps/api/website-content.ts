@@ -2,6 +2,10 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import catalog from "../site/lib/website-content.json" with { type: "json" };
+import {
+  defaultTypography, defaultWebsiteFont, hasTypographySettings, typographyPresets, typographySections, websiteFonts,
+  type TypographySettings,
+} from "../site/lib/website-typography.ts";
 import { failure } from "./access.ts";
 import { decodeImage, companyLogoBodyLimit } from "./company-logo.ts";
 
@@ -11,8 +15,10 @@ export type WebsiteEntry = {
   en: string | null;
   filename: string | null;
   mime: string | null;
+  typography: unknown;
 };
-export type WebsiteWrite = { th: string; en: string } | { filename: string; mime: string; data: Uint8Array<ArrayBuffer> };
+export type WebsiteWrite = { th: string; en: string } | { filename: string; mime: string; data: Uint8Array<ArrayBuffer> } |
+  { typography: TypographySettings };
 export type WebsiteStore = {
   list(): Promise<WebsiteEntry[]>;
   image(key: string): Promise<{ mime: string | null; data: Uint8Array | null } | undefined>;
@@ -27,6 +33,19 @@ const mediaBody = z.strictObject({ filename: z.string().trim().min(1).max(180), 
 const textByKey = new Map(catalog.text.map(item => [item.key, item]));
 const mediaByKey = new Map(catalog.media.map(item => [item.key, item]));
 const imageTypes: Record<string, string> = { jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+const typographyChoices = (role: keyof typeof typographyPresets) => z.strictObject({
+  preset: z.literal(typographyPresets[role].map(preset => preset.id)).nullable(),
+  font: z.enum(Object.keys(websiteFonts) as (keyof typeof websiteFonts)[]).nullable(),
+});
+const typographyBody = z.strictObject({ heading: typographyChoices("heading"), body: typographyChoices("body") });
+const typographyKey = (section: string) => `typography.${section}`;
+
+function publishedTypography(saved: Map<string, WebsiteEntry>) {
+  return Object.fromEntries(Object.keys(typographySections).flatMap(section => {
+    const result = typographyBody.safeParse(saved.get(typographyKey(section))?.typography);
+    return result.success && hasTypographySettings(result.data) ? [[section, result.data]] : [];
+  }));
+}
 
 function mediaUrl(key: string, scope: "admin" | "public") {
   return `/api/${scope}/website-content/media/${key}`;
@@ -39,6 +58,7 @@ export async function publishedWebsiteContent(store: WebsiteStore) {
       textByKey.has(row.key) && row.th !== null && row.en !== null ? [[row.key, { th: row.th, en: row.en }]] : [])),
     media: Object.fromEntries(rows.flatMap(row =>
       mediaByKey.has(row.key) && row.filename ? [[row.key, mediaUrl(row.key, "public")]] : [])),
+    typography: publishedTypography(new Map(rows.map(row => [row.key, row]))),
   };
 }
 
@@ -59,6 +79,7 @@ export async function registerWebsiteAdmin(app: FastifyInstance, store: WebsiteS
   await registerWebsiteMedia(app, store);
   app.get("/website-content", async () => {
     const saved = new Map((await store.list()).map(row => [row.key, row]));
+    const typography = publishedTypography(saved);
     return {
       text: catalog.text.map(item => {
         const row = saved.get(item.key);
@@ -68,7 +89,24 @@ export async function registerWebsiteAdmin(app: FastifyInstance, store: WebsiteS
         const row = saved.get(slot.key);
         return { ...slot, filename: row?.filename ?? slot.file, url: mediaUrl(slot.key, "admin"), custom: Boolean(row) };
       }),
+      typography: {
+        fonts: websiteFonts,
+        defaultFont: defaultWebsiteFont,
+        presets: typographyPresets,
+        sections: Object.entries(typographySections).map(([key, label]) => ({
+          key, label, settings: typography[key] ?? defaultTypography,
+        })),
+      },
     };
+  });
+  app.put<{ Params: { section: string } }>("/website-content/typography/:section", async req => {
+    const { section } = req.params;
+    if (!Object.hasOwn(typographySections, section)) throw failure(404, "Website section not found");
+    const value = typographyBody.parse(req.body);
+    const key = typographyKey(section);
+    if (hasTypographySettings(value)) await store.save(key, { typography: value });
+    else await store.reset(key);
+    return value;
   });
   app.put<{ Params: { key: string } }>("/website-content/:key", { bodyLimit: companyLogoBodyLimit }, async req => {
     const { key } = req.params;

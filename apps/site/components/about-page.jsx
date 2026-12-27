@@ -4,6 +4,7 @@ import { Empty, PageHeading } from "./content.jsx";
 import { getSite } from "../lib/site-data.mjs";
 import { websiteLabels } from "../lib/i18n.mjs";
 import { websiteImage } from "../lib/website-values.mjs";
+import { websiteTypography } from "../lib/website-typography.ts";
 
 export async function aboutMetadata(locale) {
   const t = websiteLabels(await getSite(locale), locale);
@@ -28,7 +29,7 @@ export default async function AboutPage({ locale }) {
   ].filter(({ value }) => value);
 
   return <article className="inner-page">
-    <div className="company-intro">
+    <div className="company-intro" {...websiteTypography(data, "about")}>
       <div>
         <PageHeading first={t.aboutBase} accent={t.us} />
         <h2 className="company-name">{name}</h2>
@@ -41,7 +42,7 @@ export default async function AboutPage({ locale }) {
       </div>
       <div className="about-art company-art" style={{ "--about-art": `url(${websiteImage(data, "about-art")})` }} aria-hidden="true" />
     </div>
-    <section className="content-section company-contact" id="contact" aria-labelledby="contact-title" tabIndex={-1}>
+    <section className="content-section company-contact" id="contact" aria-labelledby="contact-title" tabIndex={-1} {...websiteTypography(data, "contact")}>
       <div>
         <h2 id="contact-title">{t.contactBase}<span className="accent">{t.us}</span></h2>
         <p>{t.channels} {name}</p>

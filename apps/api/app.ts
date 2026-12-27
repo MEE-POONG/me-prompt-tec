@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { publicRoutes } from "./routes.ts";
 import { adminSession } from "./session.ts";
 import { ResourceImageError, type ResourceImages } from "./resource-images.ts";
-import { aiExpressRoutes, type AiExpressOptions } from "./ai-express/routes.ts";
+import { aiExpressRoutes, openAiExpress, type AiExpressOptions } from "./ai-express/routes.ts";
 
 interface AppOptions {
   store: Store;
@@ -93,6 +93,7 @@ export async function buildApp({
     noticeVersion,
     resource,
   });
+  const express = aiExpress ? await openAiExpress(app, aiExpress) : undefined;
   await app.register(adminSession, {
     prefix: "/api/admin",
     store,
@@ -103,9 +104,10 @@ export async function buildApp({
     origin,
     noticeVersion,
     resource,
+    express,
   });
-  if (aiExpress) {
-    await app.register(aiExpressRoutes, { ...aiExpress, prefix: "/api/ai-express", mailer });
+  if (express) {
+    await app.register(aiExpressRoutes, { express, prefix: "/api/ai-express", mailer });
   }
   return app;
 }

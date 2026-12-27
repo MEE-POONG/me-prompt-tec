@@ -44,10 +44,10 @@ export async function openStore(url: string | undefined, localPath: string) {
   if (url && /^mongodb(?:\+srv)?:\/\//.test(url)) {
     const client = new PrismaClient({ datasourceUrl: url });
     await client.$connect();
-    return { store: mongoStore(client), close: () => client.$disconnect() };
+    return { store: mongoStore(client), mongo: client, close: () => client.$disconnect() };
   }
   if (url && !/^postgres(?:ql)?:\/\//.test(url))
     throw new Error("Unsupported DATABASE_URL scheme");
   const db = await connectDatabase({ connectionString: url, localPath });
-  return { store: sqlStore(db), close: () => db.close() };
+  return { store: sqlStore(db), mongo: undefined, close: () => db.close() };
 }

@@ -82,6 +82,10 @@ function Suggest({ close }) {
               placeholder="https://github.com/owner/project"
             />
           </label>
+          <label>
+            แท็กหรือคอมมิตปัจจุบัน (ถ้าทราบ)
+            <input name="version" maxLength={64} placeholder="เช่น v2.0.0" />
+          </label>
           <small>ใช้เฉพาะลิงก์สาธารณะ อีเมลของคุณจะปรากฏในหลังบ้านสำหรับติดต่อเรื่องนี้เท่านั้น</small>
           <ErrorLine error={error} />
           <button className="btn primary" disabled={busy}>
@@ -94,8 +98,10 @@ function Suggest({ close }) {
   )
 }
 function Info({ item, close }) {
-  const { title, version, repo, detail, status, note, reviewedAt, sha } = item
-  const link = sha ? repo + '/tree/' + sha : repo
+  const { title, version, repo, detail, sourceUrl, status, note, reviewedAt, sha, history = [] } = item
+  const commit = /^[0-9a-f]{40}$/i.test(version) ? version : null
+  const ref = sha || commit
+  const link = ref ? repo + '/tree/' + ref : repo
   const prompt =
     'ช่วยประเมินการติดตั้ง ' +
     title +
@@ -109,12 +115,21 @@ function Info({ item, close }) {
       <div className="stack">
         <div className="actions">
           <Status status={status} />
-          <strong>{version}</strong>
+          {commit ? (
+            <a className="text" href={repo + '/tree/' + commit} target="_blank" rel="noreferrer">
+              คอมมิต {commit.slice(0, 9)} <ExternalLink aria-hidden />
+            </a>
+          ) : <strong>{version}</strong>}
         </div>
         <p>{detail}</p>
         <a className="text" href={repo} target="_blank" rel="noreferrer">
           {repo.slice(19)} <ExternalLink />
         </a>
+        {sourceUrl && (
+          <a className="text" href={sourceUrl} target="_blank" rel="noreferrer">
+            อ่านบทความอ้างอิง <ExternalLink aria-hidden />
+          </a>
+        )}
         <div className="notice">
           <strong>{reviewedAt ? 'ตรวจเมื่อ ' + date(reviewedAt) : 'ยังไม่มีผลยืนยันจากผู้ดูแล'}</strong>
           <p>{note || 'ควรรอผลตรวจก่อนติดตั้ง'}</p>
@@ -124,6 +139,21 @@ function Info({ item, close }) {
             </a>
           )}
         </div>
+        {history.length > 0 && (
+          <details className="notice">
+            <summary>ผลตรวจรุ่นก่อนหน้า ({history.length})</summary>
+            <ul className="aix-version-history">
+              {history.map(entry => <li key={entry.version}>
+                <div className="actions"><strong>{entry.version}</strong><Status status={entry.status} /></div>
+                {entry.note && <p>{entry.note}</p>}
+                {entry.reviewedAt && <small>ตรวจเมื่อ {date(entry.reviewedAt)}</small>}
+                {entry.sha && <a className="text" target="_blank" rel="noreferrer" href={repo + '/tree/' + entry.sha}>
+                  ซอร์สที่ตรวจ {entry.sha.slice(0, 9)} <ExternalLink aria-hidden />
+                </a>}
+              </li>)}
+            </ul>
+          </details>
+        )}
         <small>ผลตรวจครอบคลุมเฉพาะขอบเขตและรุ่นที่ระบุ ซอร์สกับไฟล์ติดตั้งอาจต่างกัน</small>
         {status === 'reviewed' && (
           <>
@@ -144,7 +174,7 @@ export function Library() {
   const list = data?.filter(
     (s) =>
       (!status || s.status === status) &&
-      [s.repo, s.title, s.detail, s.version]
+      [s.repo, s.title, s.detail, s.version, ...(s.history ?? []).map(entry => entry.version)]
         .join(' ')
         .toLowerCase()
         .includes(query.toLowerCase().trim()),
@@ -170,7 +200,7 @@ export function Library() {
         </select>
       </div>
       <ErrorLine error={error} retry={refresh} />
-      {loading && !data && <Loading count={5} />}
+      {loading && !data && <Loading count={6} />}
       {list?.length === 0 && (
         <p className="empty">
           {data.length ? 'ไม่พบรายการที่ตรงกับการค้นหา' : 'ยังไม่มีซอฟต์แวร์ที่เผยแพร่'}

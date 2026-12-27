@@ -26,6 +26,7 @@ import {
 } from "./passwords.ts";
 import type { Store } from "./store.ts";
 import type { ResourceImages } from "./resource-images.ts";
+import { companyAiExpressRoutes, type AiExpress } from "./ai-express/routes.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -47,6 +48,7 @@ type Options = {
   origin: string;
   noticeVersion?: string;
   resource?: ResourceImages;
+  express?: AiExpress;
 };
 const verbs: Record<string, Action> = {
   GET: "view",
@@ -67,6 +69,7 @@ export async function adminSession(
     origin,
     noticeVersion,
     resource,
+    express,
   }: Options,
 ) {
   const db = store.access;
@@ -362,5 +365,6 @@ export async function adminSession(
         : reply.code(404).send({ error: "Role not found" }),
     );
     await secured.register(adminRoutes, { store, noticeVersion, resource });
+    if (express) await secured.register(companyAiExpressRoutes, { prefix: "/company/ai-express", express });
   });
 }

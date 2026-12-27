@@ -35,12 +35,13 @@ model CompanyProfile {
 }
 
 model WebsiteContent {
-  key      String @id @map("_id")
-  th       String?
-  en       String?
-  filename String?
-  mime     String?
-  data     Bytes?
+  key         String @id @map("_id")
+  th          String?
+  en          String?
+  filename    String?
+  mime        String?
+  data        Bytes?
+  typography Json?
 
   @@map("website_content")
 }
@@ -278,4 +279,71 @@ model AdminSession {
 
   @@index([expiresAt])
   @@map("admin_sessions")
+}
+
+enum AiExpressSoftwareStatus {
+  pending
+  reviewing
+  reviewed
+  risk
+}
+
+model AiExpressSoftware {
+  id          String                  @id @default(uuid()) @map("_id")
+  sequence    Int
+  revision    String                  @default(uuid())
+  title       String
+  repo        String
+  sourceUrl   String?
+  version     String                  @default("")
+  detail      String                  @default("")
+  note        String                  @default("")
+  email       String                  @default("")
+  status      AiExpressSoftwareStatus @default(pending)
+  published   Boolean                 @default(false)
+  report      Json?
+  history     Json?
+  reviewSha   String?
+  reviewedAt  DateTime?
+  submittedAt DateTime?
+
+  @@index([published, sequence])
+  @@index([sequence])
+  @@map("ai_express_software")
+}
+
+model AiExpressSetting {
+  key      String  @id @map("_id")
+  sequence Int     @default(0)
+  value    String?
+
+  @@map("ai_express_settings")
+}
+
+enum AiExpressPromptStatus {
+  pending
+  approved
+  rejected
+}
+
+model AiExpressPrompt {
+  id          String                @id @default(uuid()) @map("_id")
+  revision    String
+  title       String
+  category    String
+  author      String
+  email       String
+  prompt      String
+  result      String
+  resultUrl   String?
+  imageAlt    String?
+  image       Bytes?
+  donation    Json?
+  status      AiExpressPromptStatus
+  reviewNote  String
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+
+  @@index([status, submittedAt])
+  @@map("ai_express_prompts")
 }

@@ -1,0 +1,31 @@
+@import "@fontsource-variable/anuphan";
+@import "@fontsource-variable/noto-serif-thai";
+@import "@fontsource-variable/noto-sans-thai-looped";
+@import "@fontsource/prompt/400.css";
+@import "@fontsource/prompt/500.css";
+@import "@fontsource/prompt/600.css";
+@import "@fontsource/prompt/700.css";
+@import "@fontsource/prompt/800.css";
+@import "@fontsource/sarabun/400.css";
+@import "@fontsource/sarabun/500.css";
+@import "@fontsource/sarabun/600.css";
+@import "@fontsource/sarabun/700.css";
+@import "@fontsource/sarabun/800.css";
+
+[data-website-typography] { font-family: var(--website-body-font); }
+
+[data-website-typography] :is(h1, h2, h3, h4, h5, h6, [data-website-heading]) {
+  font-family: var(--website-heading-font);
+}
+
+[data-website-typography][data-website-heading-style] :is(h1, h2, h3, h4, h5, h6, [data-website-heading]) {
+  font-weight: var(--website-heading-weight);
+  line-height: var(--website-heading-leading);
+  letter-spacing: var(--website-heading-tracking);
+}
+
+[data-website-typography][data-website-body-style] :is(p, dd, figcaption, [data-website-copy]):not([data-website-heading]) {
+  font-weight: var(--website-body-weight);
+  line-height: var(--website-body-leading);
+  letter-spacing: var(--website-body-tracking);
+}

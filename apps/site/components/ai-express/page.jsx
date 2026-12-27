@@ -2,7 +2,10 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, ChevronDown, ExternalLink, Heart, Layers, ListChecks, ShieldUser, Sparkles } from "lucide-react";
 import { FragmentLink, ScrollToDeferredFragment } from "../fragment-link.jsx";
 import { localePath } from "../../lib/i18n.mjs";
-import { Builder, Examples } from "./prompts.jsx";
+import { getSite } from "../../lib/site-data.mjs";
+import { websiteTypography } from "../../lib/website-typography.ts";
+import { Builder } from "./prompts.jsx";
+import { Examples } from "./examples.jsx";
 import { Library, Donation } from "./library.jsx";
 import { HeroMotion } from "./hero-motion.jsx";
 import { lessons } from "./lessons.mjs";
@@ -52,8 +55,9 @@ function Guide() {
   </section>;
 }
 
-export default function ExpressPage({ locale }) {
-  return <article className="aix" lang="th">
+export default async function ExpressPage({ locale }) {
+  const data = await getSite(locale);
+  return <article className="aix" lang="th" {...websiteTypography(data, "ai-express")}>
     <div className="aix-breadcrumb">
       <Link href={localePath(locale, "/projects")} className="text"><ArrowLeft aria-hidden /> {locale === "en"
         ? <span lang="en">Projects</span> : "ผลงานทั้งหมด"}</Link>

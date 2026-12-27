@@ -50,8 +50,8 @@ export function People({ people, compact = false, locale = "th", empty = labels[
   </div>;
 }
 
-export function NetworkSection({ nodes, edges, locale = "th", copy: t = labels[locale] }) {
-  return <section className="content-section network-section" id="network" tabIndex={-1}>
+export function NetworkSection({ nodes, edges, locale = "th", copy: t = labels[locale], typography }) {
+  return <section className="content-section network-section" id="network" tabIndex={-1} {...typography}>
     <SectionTitle first={t.network} accent={t.ourSystems} icon={NetworkIcon} />
     {nodes.length ? <>
       <p className="network-help">{t.networkIntro}</p>
@@ -62,8 +62,8 @@ export function NetworkSection({ nodes, edges, locale = "th", copy: t = labels[l
 
 const serviceIcons = { web: Monitor, systems: Layers3, integration: Cable, support: LifeBuoy };
 
-export function Services({ services, locale, copy: t = labels[locale] }) {
-  return <section className="content-section" id="services" tabIndex={-1}>
+export function Services({ services, locale, copy: t = labels[locale], typography }) {
+  return <section className="content-section" id="services" tabIndex={-1} {...typography}>
     <SectionTitle first={t.servicesBase} accent={t.servicesAccent} icon={BriefcaseBusiness} />
     {services.length ? <Reveal className="services-grid">
       {services.map((service) => {
@@ -80,21 +80,21 @@ export function Services({ services, locale, copy: t = labels[locale] }) {
   </section>;
 }
 
-export function Partners({ partners, locale = "th", copy: t = labels[locale] }) {
-  return <section className="content-section">
+export function Partners({ partners, locale = "th", copy: t = labels[locale], typography }) {
+  return <section className="content-section" {...typography}>
     <SectionTitle accent={t.partners} />
     {partners.length ? <ul className="partner-grid">{partners.map((partner) => {
       const name = <>
         {partner.logo_url && <img src={partner.logo_url} alt={partner.logo_alt || ""} loading="lazy" />}
-        <strong>{partner.name}</strong>
+        <strong data-website-heading>{partner.name}</strong>
       </>;
       return <li key={partner.id}>{partner.website_url ? <a className="interactive-card" href={partner.website_url}>{name}</a> : <div>{name}</div>}</li>;
     })}</ul> : <Empty>{t.noPartners}</Empty>}
   </section>;
 }
 
-export function ApplyBanner({ locale = "th", copy: t = labels[locale] }) {
-  return <section className="apply-banner">
+export function ApplyBanner({ locale = "th", copy: t = labels[locale], typography }) {
+  return <section className="apply-banner" {...typography}>
     <h2><GraduationCap aria-hidden size={32} />{t.applyBase}<span className="accent">{t.internshipBase}</span></h2>
     <Link className="primary" href={localePath(locale, "/internships/apply")}>{t.applyForm}<ArrowRight size={20} aria-hidden /></Link>
   </section>;

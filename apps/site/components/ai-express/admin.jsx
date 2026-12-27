@@ -145,6 +145,7 @@ function Report({ report: r, repo }) {
 const blank = {
   title: '',
   repo: '',
+  sourceUrl: '',
   version: '',
   detail: '',
   note: '',
@@ -158,7 +159,7 @@ function Editor({ item, close, reload }) {
     [error, fail] = useState('')
   const path = 'admin/items/' + (base.id || 'new')
   const dirty = Object.keys(blank).some((k) => value[k] !== base[k])
-  const field = (k) => ({ value: value[k], onChange: (e) => set({ ...value, [k]: e.target.value }) })
+  const field = (k) => ({ value: value[k] ?? '', onChange: (e) => set({ ...value, [k]: e.target.value }) })
   async function run(action) {
     if (action === 'remove' && !confirm('ลบรายการและอีเมลผู้เสนอออกจากระบบหรือไม่?')) return
     if (
@@ -171,7 +172,10 @@ function Editor({ item, close, reload }) {
     fail('')
     try {
       const data = { revision: base.revision }
-      if (action === 'save') for (const k of Object.keys(blank)) data[k] = value[k]
+      if (action === 'save') {
+        for (const k of Object.keys(blank)) data[k] = value[k]
+        data.sourceUrl = value.sourceUrl?.trim() || null
+      }
       const saved = await api(path + (action === 'save' ? '' : '/' + action), data)
       reload()
       if (action === 'scan') {
@@ -211,6 +215,10 @@ function Editor({ item, close, reload }) {
           <label>
             ลิงก์ GitHub
             <input required type="url" placeholder="https://github.com/owner/repo" {...field('repo')} />
+          </label>
+          <label>
+            ลิงก์บทความอ้างอิง (ถ้ามี)
+            <input type="url" maxLength={1024} placeholder="https://" {...field('sourceUrl')} />
           </label>
           <label>
             เวอร์ชัน (แท็กหรือ commit บน GitHub)

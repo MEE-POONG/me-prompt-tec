@@ -30,7 +30,7 @@ if (!expressPreview) {
 }
 const demoPath = expressPreview ? ".data/ai-express-preview/company" : ".data/demo";
 const demoDb = demo ? await connectDatabase({localPath:resolve(demoPath)}) : null;
-const db = demoDb ? {store:sqlStore(demoDb),close:()=>demoDb.close()} : await openStore(settings.DATABASE_URL,resolve(settings.COMPANY_DATA_DIR??".data/company"));
+const db = demoDb ? {store:sqlStore(demoDb),mongo:undefined,close:()=>demoDb.close()} : await openStore(settings.DATABASE_URL,resolve(settings.COMPANY_DATA_DIR??".data/company"));
 const children: ChildProcess[] = [];
 let app: Awaited<ReturnType<typeof buildApp>> | undefined;
 let closing = false;
@@ -54,6 +54,8 @@ try {
       origin: siteOrigin,
       file: resolve(expressPreview ? ".data/ai-express-preview/library.sqlite" :
         demo ? ".data/ai-express-demo.sqlite" : settings.AI_EXPRESS_DATA_FILE ?? ".data/ai-express.sqlite"),
+      mongo: db.mongo,
+      mongoUrl: demo ? undefined : settings.AI_EXPRESS_MONGODB_URL,
       ownerEmail: settings.AI_EXPRESS_ADMIN_EMAIL,
       githubToken: settings.AI_EXPRESS_GITHUB_TOKEN,
     },

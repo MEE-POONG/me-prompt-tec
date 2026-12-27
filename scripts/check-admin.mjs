@@ -241,7 +241,7 @@ try {
     }
     await route.continue();
   });
-  await link(root,"ข้อมูลบริษัท").click();
+  await link(root,"งานบริษัท").click();
   await root.getByRole("status").filter({hasText:"กำลังโหลดข้อมูลบริษัท"}).waitFor();
   assert.equal(await button(root,"เพิ่มข้อมูลบริษัท").count(),0);
   await button(root,"ลองอีกครั้ง").click();
@@ -325,7 +325,7 @@ try {
   assert.equal((await app.inject({url:pngCompany.logo_url})).statusCode,404);
   await resize(root,1536);
   const companyViewer = await login("kao@example.test");
-  await link(companyViewer,"ข้อมูลบริษัท").click();
+  await link(companyViewer,"งานบริษัท").click();
   await companyViewer.getByRole("heading",{name:"ดูข้อมูลบริษัท"}).waitFor();
   assert.equal(await companyViewer.getByLabel("ชื่อ",{exact:true}).isEditable(),false);
   assert.equal(await button(companyViewer,"อัปเดตข้อมูลบริษัท").count(),0);

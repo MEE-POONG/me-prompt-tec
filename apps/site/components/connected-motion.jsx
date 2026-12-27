@@ -397,7 +397,7 @@ export function StoryPanel({ id, heading, theme, ending, children }) {
     id={pinned ? undefined : id} role="group" aria-labelledby={heading} tabIndex={-1}>
     <div className={styles.panelBody}>{children}</div>
     {ending && <section className={styles.closing} data-story-closing={ending.id}
-      id={pinned ? undefined : ending.id} aria-labelledby={ending.heading} tabIndex={-1}>
+      id={pinned ? undefined : ending.id} aria-labelledby={ending.heading} tabIndex={-1} {...ending.typography}>
       <h2 id={ending.heading}>{ending.title}</h2>
       <div className={styles.closingActions}>{ending.actions}</div>
     </section>}
@@ -418,12 +418,14 @@ function StoryMark({ mark, animate }) {
     return () => { query.removeEventListener("change", update); observer.disconnect(); };
   }, []);
   const selected = mark[theme] ?? mark.dark;
-  const src = animate ? selected.gif : selected.still;
-  return <picture className={styles.mark}>
-    {animate && failed !== src &&
+  const playGif = animate && failed !== selected.gif;
+  const bundled = playGif ? selected.bundledGif : selected.bundledStill;
+  return <picture className={styles.mark} data-bundled-mark={bundled || undefined}
+    data-bundled-still={selected.bundledStill || undefined}>
+    {playGif &&
       <source media="(prefers-reduced-motion: reduce), (forced-colors: active)" srcSet={selected.still} />}
-    <img src={failed === src ? selected.still : src} width="720" height="438" alt="" fetchPriority="high"
-      onError={() => setFailed(src)} />
+    <img src={playGif ? selected.gif : selected.still} width="720" height="438" alt="" fetchPriority="high"
+      onError={playGif ? () => setFailed(selected.gif) : undefined} />
   </picture>;
 }
 

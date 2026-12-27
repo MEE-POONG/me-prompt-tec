@@ -29,6 +29,8 @@ try {
     aiExpress: expressOrigin ? {
       origin: expressOrigin,
       file: resolve(settings.AI_EXPRESS_DATA_FILE ?? ".data/ai-express.sqlite"),
+      mongo: db.mongo,
+      mongoUrl: settings.AI_EXPRESS_MONGODB_URL,
       ownerEmail: settings.AI_EXPRESS_ADMIN_EMAIL,
       githubToken: settings.AI_EXPRESS_GITHUB_TOKEN,
     } : undefined,
